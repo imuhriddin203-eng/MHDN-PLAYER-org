@@ -25,6 +25,12 @@ jobs:
 
           cp index.html app/src/main/assets/index.html
 
+          if [ -f "config.js" ]; then
+            cp config.js app/src/main/assets/config.js
+          else
+            echo 'window.MHDN_API_KEY = "";' > app/src/main/assets/config.js
+          fi
+
           if [ -f "icon.png" ]; then
             cp icon.png app/src/main/res/drawable/ic_launcher.png
           else
@@ -183,13 +189,25 @@ jobs:
                       }
                   });
 
-                  String html = readAssetHtml();
+                  String configJs = readAssetFile("config.js");
+                  String html = readAssetFile("index.html");
+                  if (html.isEmpty()) {
+                      html = "<h2 style='color:#00ff66;background:#030906;padding:20px;'>index.html topilmadi</h2>";
+                  } else if (!configJs.isEmpty()) {
+                      String injection = "<script>\n" + configJs + "\n</script>\n</head>";
+                      if (html.contains("</head>")) {
+                          html = html.replace("</head>", injection);
+                      } else {
+                          html = "<script>\n" + configJs + "\n</script>\n" + html;
+                      }
+                  }
+
                   webView.loadDataWithBaseURL("https://mhdn-player.app/", html, "text/html", "UTF-8", null);
               }
 
-              private String readAssetHtml() {
+              private String readAssetFile(String fileName) {
                   try {
-                      InputStream is = getAssets().open("index.html");
+                      InputStream is = getAssets().open(fileName);
                       BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
                       StringBuilder sb = new StringBuilder();
                       String line;
@@ -199,7 +217,7 @@ jobs:
                       reader.close();
                       return sb.toString();
                   } catch (Exception e) {
-                      return "<h2 style='color:#00ff66;background:#030906;padding:20px;'>index.html topilmadi</h2>";
+                      return "";
                   }
               }
 
