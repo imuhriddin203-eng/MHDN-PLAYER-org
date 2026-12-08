@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MHDN player — Barcha YouTube Kontent + 120Hz Visualizer</title>
+  <style>
+    :root {
+      --primary: #00ff66;
+      --bright: #39ff14;
+      --tip: #b5ffd1;
+      --bg: #030906;
+      --card: #08140e;
+      --rgb: 0, 255, 102;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background-color: var(--bg);
+      color: #eafff2;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+
+    /* Yuqori qidiruv paneli */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(3, 9, 6, 0.95);
+      border-bottom: 1px solid rgba(var(--rgb), 0.25);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .logo {
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--primary);
+      letter-spacing: 0.6px;
+      white-space: nowrap;
+      text-shadow: 0 0 10px rgba(var(--rgb), 0.5);
+    }
+
+    .search-box {
+      flex: 1;
+      display: flex;
+      background: var(--card);
+      border: 1px solid rgba(var(--rgb), 0.35);
+      border-radius: 50px;
+      overflow: hidden;
+    }
+
+    .search-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      padding: 8px 13px;
+      font-size: 0.88rem;
+      min-width: 0;
+    }
+
+    .search-box input::placeholder {
+      color: rgba(181, 255, 209, 0.45);
+    }
+
+    .search-box button {
+      background: var(--primary);
+      color: #021208;
+      border: none;
+      padding: 0 14px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .api-key-btn {
+      background: rgba(var(--rgb), 0.14);
+      color: var(--primary);
+      border: 1px solid rgba(var(--rgb), 0.4);
+      padding: 7px 11px;
+      border-radius: 50px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .api-key-btn.connected {
+      background: rgba(var(--rgb), 0.28);
+      border-color: var(--primary);
+    }
+
+    .chips {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      background: rgba(var(--rgb), 0.1);
+      color: var(--tip);
+      border: 1px solid rgba(var(--rgb), 0.26);
+      padding: 5px 11px;
+      border-radius: 20px;
+      font-size: 0.76rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .chip.active, .chip:active {
+      background: var(--primary);
+      color: #021208;
+      font-weight: 700;
+    }
+
+    /* Asosiy kontent va YouTube pleyer */
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 12px 14px 105px;
+    }
+
+    .player-wrapper {
+      background: var(--card);
+      border: 1px solid rgba(var(--rgb), 0.3);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .video-aspect {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%;
+      background: #000;
+    }
+
+    .video-aspect iframe,
+    .video-aspect #ytPlayer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .now-playing-bar {
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .track-meta {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .track-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #ffffff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .track-sub {
+      font-size: 0.75rem;
+      color: var(--tip);
+      opacity: 0.78;
+      margin-top: 2px;
+    }
+
+    .player-controls {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .ctrl-btn {
+      background: rgba(var(--rgb), 0.14);
+      color: var(--primary);
+      border: 1px solid rgba(var(--rgb), 0.38);
+      padding: 6px 11px;
+      border-radius: 20px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn.active {
+      background: var(--primary);
+      color: #021208;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Qidiruv natijalari */
+    .section-label {
+      font-size: 0.84rem;
+      color: var(--primary);
+      margin-bottom: 10px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .results-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 11px;
+    }
+
+    .video-card {
+      display: flex;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid rgba(var(--rgb), 0.18);
+      border-radius: 12px;
+      padding: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .video-card:active {
+      transform: scale(0.98);
+      border-color: var(--primary);
+    }
+
+    .video-card.playing {
+      border-color: var(--primary);
+      background: rgba(var(--rgb), 0.12);
+      box-shadow: 0 0 14px rgba(var(--rgb), 0.18);
+    }
+
+    .thumb-wrap {
+      position: relative;
+      width: 116px;
+      height: 66px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: #020604;
+    }
+
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .duration-badge {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      background: rgba(0, 0, 0, 0.84);
+      color: #fff;
+      font-size: 0.67rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .card-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .card-title {
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: #f0fff6;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.3;
+    }
+
+    .card-channel {
+      font-size: 0.73rem;
+      color: var(--tip);
+      opacity: 0.72;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-msg {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--tip);
+      font-size: 0.86rem;
+      opacity: 0.85;
+      line-height: 1.5;
+    }
+
+    /* API Kalit oynasi (Modal) */
+    #apiModal {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(0, 0, 0, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #apiModal.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #06120c;
+      border: 1px solid rgba(var(--rgb), 0.45);
+      border-radius: 18px;
+      padding: 20px;
+      max-width: 400px;
+      width: 100%;
+    }
+
+    .modal-box h3 {
+      color: var(--primary);
+      font-size: 1.05rem;
+      margin-bottom: 8px;
+    }
+
+    .modal-box p {
+      font-size: 0.82rem;
+      color: var(--tip);
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+
+    .modal-box input {
+      width: 100%;
+      background: #020804;
+      border: 1px solid rgba(var(--rgb), 0.4);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 0.86rem;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    /* O'ng pastki burchakdagi DOIRA visualizer tugmasi */
+    #fabVisualizer {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 40;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, var(--bright), var(--primary));
+      color: #021208;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 24px rgba(var(--rgb), 0.75);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      animation: pulseOrb 2.2s infinite ease-in-out;
+    }
+
+    #fabVisualizer:active {
+      transform: scale(0.92);
+    }
+
+    @keyframes pulseOrb {
+      0%, 100% { box-shadow: 0 0 18px rgba(var(--rgb), 0.65); }
+      50% { box-shadow: 0 0 34px rgba(var(--rgb), 1); }
+    }
+
+    .fab-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 18px;
+    }
+
+    .fab-bars span {
+      width: 3px;
+      background: #021208;
+      border-radius: 2px;
+      animation: eqDance 0.9s infinite ease-in-out;
+    }
+    .fab-bars span:nth-child(1) { height: 8px; animation-delay: 0s; }
+    .fab-bars span:nth-child(2) { height: 18px; animation-delay: 0.2s; }
+    .fab-bars span:nth-child(3) { height: 12px; animation-delay: 0.4s; }
+    .fab-bars span:nth-child(4) { height: 16px; animation-delay: 0.15s; }
+
+    @keyframes eqDance {
+      0%, 100% { transform: scaleY(0.45); }
+      50% { transform: scaleY(1); }
+    }
+
+    .fab-label {
+      font-size: 0.6rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    /* To'liq ekranli 120Hz Visualizer qatlami */
+    #visualizerOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: var(--bg);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    #visualizerOverlay.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    #canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      transform: translateZ(0);
+    }
+
+    /* Visualizer ichidagi yuqori mini-pleyerga boshqaruv */
+    #visTopBar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 110;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .mini-player-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(5, 12, 10, 0.9);
+      border: 1px solid rgba(var(--rgb), 0.38);
+      padding: 5px 11px;
+      border-radius: 50px;
+      max-width: 76vw;
+    }
+
+    .mini-title {
+      font-size: 0.76rem;
+      color: var(--tip);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-left: 3px;
+    }
+
+    .circle-icon-btn {
+      pointer-events: auto;
+      background: rgba(5, 12, 10, 0.9);
+      color: var(--primary);
+      border: 1px solid rgba(var(--rgb), 0.45);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mini-ctrl-sm {
+      width: 26px;
+      height: 26px;
+      font-size: 0.72rem;
+    }
+
+    /* Mikrofon ruxsati kartasi */
+    #micPromptCard {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 115;
+      background: rgba(4, 14, 10, 0.96);
+      border: 1px solid rgba(var(--rgb), 0.45);
+      border-radius: 20px;
+      padding: 24px 20px;
+      text-align: center;
+      max-width: 340px;
+      width: 88%;
+      box-shadow: 0 0 35px rgba(var(--rgb), 0.22);
+    }
+
+    #micPromptCard h2 {
+      font-size: 1.15rem;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+
+    #micPromptCard p {
+      font-size: 0.84rem;
+      color: var(--tip);
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #021208;
+      border: none;
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      border-radius: 50px;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: rgba(var(--rgb), 0.14);
+      color: var(--primary);
+      border: 1px solid rgba(var(--rgb), 0.4);
+      padding: 10px 15px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 50px;
+      cursor: pointer;
+    }
+
+    #errorMsg {
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: #ff6b6b;
+      display: none;
+    }
+
+    /* Visualizer pastki HUD paneli */
+    #hud {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 110;
+      display: none;
+      align-items: center;
+      gap: 9px 11px;
+      background: rgba(5, 12, 10, 0.9);
+      border: 1px solid rgba(var(--rgb), 0.35);
+      padding: 9px 14px;
+      border-radius: 26px;
+      max-width: 95vw;
+      flex-wrap: wrap;
+      justify-content: center;
+      transition: opacity 0.25s ease;
+    }
+
+    #hud.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .color-picker {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .swatch.active {
+      transform: scale(1.2);
+      border-color: #ffffff;
+    }
+
+    .swatch.rainbow {
+      background: conic-gradient(#ff1744, #ff9100, #ffee00, #00ff66, #00e5ff, #c400ff, #ff1744);
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--tip);
+    }
+
+    input[type="range"] {
+      accent-color: var(--primary);
+      width: 72px;
+    }
+
+    .hud-btn {
+      background: rgba(var(--rgb), 0.14);
+      color: var(--primary);
+      border: 1px solid rgba(var(--rgb), 0.42);
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #fpsBadge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--bright);
+      background: rgba(var(--rgb), 0.12);
+      padding: 3px 7px;
+      border-radius: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #showHudBtn {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 112;
+      display: none;
+      background: rgba(5, 12, 10, 0.88);
+      color: var(--primary);
+      border: 1px solid rgba(var(--rgb), 0.4);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Qidiruv va Pleyer qismi -->
+  <header>
+    <div class="top-row">
+      <div class="logo">MHDN player</div>
+      <form class="search-box" id="searchForm">
+        <input type="text" id="searchInput" placeholder="Video, musiqa, kanal qidiring yoki link tashlang..." autocomplete="off" />
+        <button type="submit">Izlash</button>
+      </form>
+      <button class="api-key-btn" id="openApiModalBtn" title="YouTube Data API v3 kalitini ulash">🔑 API</button>
+    </div>
+    <div class="chips" id="quickChips">
+      <button class="chip active" data-mode="trending" data-q="Trendlar">🔥 Trendlar</button>
+      <button class="chip" data-q="Car Bass Boosted Mix">Car Bass</button>
+      <button class="chip" data-q="Uzbek Music Clips 2026">O‘zbek Kliplar</button>
+      <button class="chip" data-q="Deep House Bass Mix">Deep House</button>
+      <button class="chip" data-q="Phonk Drift Music">Phonk</button>
+      <button class="chip" data-q="Kino va Podkastlar Uzbek">Podkast & Kino</button>
+      <button class="chip" data-q="Lofi Hip Hop Radio Live">Live Efir</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="player-wrapper">
+      <div class="video-aspect">
+        <div id="ytPlayer"></div>
+      </div>
+      <div class="now-playing-bar">
+        <div class="track-meta">
+          <div class="track-title" id="currentTrackTitle">Video tanlang yoki qidiring</div>
+          <div class="track-sub" id="currentTrackChannel">Bittasi tugasa, avtomatik keyingisiga o‘tadi</div>
+        </div>
+        <div class="player-controls">
+          <button class="ctrl-btn" id="prevBtn" title="Oldingi video">⏮</button>
+          <button class="ctrl-btn" id="nextBtn" title="Keyingi video">⏭</button>
+          <button class="ctrl-btn active" id="autoNextToggle" title="Tugaganda keyingisiga o‘tish">Avto: Yoniq</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">
+      <span id="resultsHeading">Barcha videolar ro‘yxati</span>
+      <span id="queueCounter" style="font-size:0.75rem;opacity:0.8;"></span>
+    </div>
+    <div id="resultsContainer" class="results-list"></div>
+  </main>
+
+  <!-- API Kalit kiritish oynasi -->
+  <div id="apiModal">
+    <div class="modal-box">
+      <h3>YouTube Data API v3 Kaliti</h3>
+      <p>Google Cloud’dan olingan API kalitni kiritsangiz, YouTube’dagi barcha ochiq videolar va trendlar to‘g‘ridan-to‘g‘ri yuklanadi. Bo‘sh qoldirsangiz, avtomatik zaxira serverlar ishlaydi.</p>
+      <input type="text" id="apiKeyInput" placeholder="AIzaSy..." autocomplete="off" />
+      <div class="modal-actions">
+        <button class="btn-secondary" id="closeApiModalBtn">Bekor qilish</button>
+        <button class="btn-primary" id="saveApiKeyBtn">Saqlash</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- O'ng pastki burchakdagi DOIRA Visualizer tugmasi -->
+  <button id="fabVisualizer" title="Visualizerni ochish">
+    <div class="fab-bars">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <span class="fab-label">PULSE</span>
+  </button>
+
+  <!-- To'liq ekranli 120Hz Visualizer oynasi -->
+  <div id="visualizerOverlay">
+    <canvas id="canvas"></canvas>
+
+    <div id="visTopBar">
+      <div class="mini-player-pill">
+        <button class="circle-icon-btn mini-ctrl-sm" id="miniPrevBtn" title="Oldingi">⏮</button>
+        <button class="circle-icon-btn mini-ctrl-sm" id="miniPlayPauseBtn" title="To‘xtatish/Davom etish">⏯</button>
+        <button class="circle-icon-btn mini-ctrl-sm" id="miniNextBtn" title="Keyingi">⏭</button>
+        <span class="mini-title" id="miniTrackTitle">YouTube ijro etilmoqda...</span>
+      </div>
+      <button class="circle-icon-btn" id="closeVisBtn" title="Ro‘yxatga qaytish">✕</button>
+    </div>
+
+    <div id="micPromptCard">
+      <h2>JONLI VISUALIZER</h2>
+      <p>Video va musiqa ohanglariga mos tebranishlarni ko‘rish uchun ovoz manbaini yoqing.</p>
+      <div class="btn-row">
+        <button class="btn-primary" id="startMicBtn">Mikrofonni yoqish</button>
+        <button class="btn-secondary" id="startTabAudioBtn" style="display:none;">Tab ovozi (PC)</button>
+      </div>
+      <div id="errorMsg"></div>
+    </div>
+
+    <div id="hud">
+      <div class="color-picker" id="colorPicker"></div>
+      <span id="fpsBadge">120 FPS</span>
+      <div class="control-group">
+        <span>Sezgirlik</span>
+        <input type="range" id="sensitivity" min="0.5" max="3.0" step="0.1" value="1.4" />
+      </div>
+      <button class="hud-btn" id="modeBtn">Doira</button>
+      <button class="hud-btn" id="hideHudBtn">Yashirish</button>
+    </div>
+
+    <button id="showHudBtn" title="Sozlamalar">⚙</button>
+  </div>
+
+  <!-- YouTube IFrame API -->
+  <script src="https://www.youtube.com/iframe_api"></script>
+
+  <script>
+    /* =========================================================
+       1. YOUTUBE BARCHA KONTENT + AVTO-KEYINGI NAVBAT MODULI
+       ========================================================= */
+    let ytPlayer = null;
+    let ytReady = false;
+    let currentQueue = [];
+    let currentIndex = -1;
+    let autoNextEnabled = true;
+    let ytApiKey = localStorage.getItem("yt_data_api_key") || "";
+
+    const searchForm = document.getElementById("searchForm");
+    const searchInput = document.getElementById("searchInput");
+    const resultsContainer = document.getElementById("resultsContainer");
+    const resultsHeading = document.getElementById("resultsHeading");
+    const queueCounter = document.getElementById("queueCounter");
+    const currentTrackTitle = document.getElementById("currentTrackTitle");
+    const currentTrackChannel = document.getElementById("currentTrackChannel");
+    const miniTrackTitle = document.getElementById("miniTrackTitle");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const autoNextToggle = document.getElementById("autoNextToggle");
+    const miniPrevBtn = document.getElementById("miniPrevBtn");
+    const miniPlayPauseBtn = document.getElementById("miniPlayPauseBtn");
+    const miniNextBtn = document.getElementById("miniNextBtn");
+
+    // API Modal boshqaruvi
+    const apiModal = document.getElementById("apiModal");
+    const openApiModalBtn = document.getElementById("openApiModalBtn");
+    const closeApiModalBtn = document.getElementById("closeApiModalBtn");
+    const saveApiKeyBtn = document.getElementById("saveApiKeyBtn");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+
+    function updateApiBadge() {
+      if (ytApiKey) {
+        openApiModalBtn.classList.add("connected");
+        openApiModalBtn.textContent = "🔑 API ✓";
+      } else {
+        openApiModalBtn.classList.remove("connected");
+        openApiModalBtn.textContent = "🔑 API";
+      }
+    }
+    updateApiBadge();
+
+    openApiModalBtn.addEventListener("click", () => {
+      apiKeyInput.value = ytApiKey;
+      apiModal.classList.add("open");
+    });
+
+    closeApiModalBtn.addEventListener("click", () => {
+      apiModal.classList.remove("open");
+    });
+
+    saveApiKeyBtn.addEventListener("click", () => {
+      ytApiKey = apiKeyInput.value.trim();
+      if (ytApiKey) {
+        localStorage.setItem("yt_data_api_key", ytApiKey);
+      } else {
+        localStorage.removeItem("yt_data_api_key");
+      }
+      updateApiBadge();
+      apiModal.classList.remove("open");
+      loadTrendingOrSearch("Trendlar", true);
+    });
+
+    function createYouTubePlayer(initialVideoId) {
+      if (ytPlayer) return;
+      ytPlayer = new YT.Player("ytPlayer", {
+        videoId: initialVideoId || "jfKfPfyJRdk",
+        playerVars: {
+          playsinline: 1,
+          rel: 0,
+          modestbranding: 1,
+          autoplay: 1
+        },
+        events: {
+          onReady: () => {
+            ytReady = true;
+          },
+          onStateChange: (event) => {
+            // Video tugaganda avtomatik keyingisiga o'tish
+            if (event.data === YT.PlayerState.ENDED && autoNextEnabled) {
+              playNextInQueue();
+            }
+            if (event.data === YT.PlayerState.PLAYING) {
+              miniPlayPauseBtn.textContent = "⏸";
+            } else if (event.data === YT.PlayerState.PAUSED) {
+              miniPlayPauseBtn.textContent = "▶";
+            }
+          },
+          onError: () => {
+            // Agar video muallif tomonidan bloklangan bo'lsa, avtomatik keyingisiga sakraydi
+            if (autoNextEnabled && currentQueue.length > 1) {
+              currentTrackChannel.textContent = "Video tashqi ijrodan cheklangan — keyingisiga o‘tilmoqda...";
+              setTimeout(() => playNextInQueue(), 1200);
+            }
+          }
+        }
+      });
+    }
+
+    window.onYouTubeIframeAPIReady = function () {
+      const firstId = currentQueue.length > 0 ? currentQueue[0].id : "jfKfPfyJRdk";
+      createYouTubePlayer(firstId);
+    };
+
+    if (window.YT && window.YT.Player) {
+      createYouTubePlayer("jfKfPfyJRdk");
+    }
+
+    function playAtIndex(index) {
+      if (index < 0 || index >= currentQueue.length) return;
+      currentIndex = index;
+      const item = currentQueue[index];
+
+      currentTrackTitle.textContent = item.title;
+      currentTrackChannel.textContent = `${item.channel} • (${index + 1} / ${currentQueue.length})`;
+      miniTrackTitle.textContent = `${index + 1}/${currentQueue.length} • ${item.title}`;
+      queueCounter.textContent = `Navbat: ${index + 1} / ${currentQueue.length}`;
+
+      if (ytReady && ytPlayer && typeof ytPlayer.loadVideoById === "function") {
+        ytPlayer.loadVideoById(item.id);
+      } else {
+        createYouTubePlayer(item.id);
+      }
+
+      document.querySelectorAll(".video-card").forEach((card, idx) => {
+        card.classList.toggle("playing", idx === index);
+      });
+    }
+
+    function playNextInQueue() {
+      if (currentQueue.length === 0) return;
+      const nextIdx = (currentIndex + 1) % currentQueue.length;
+      playAtIndex(nextIdx);
+    }
+
+    function playPrevInQueue() {
+      if (currentQueue.length === 0) return;
+      const prevIdx = (currentIndex - 1 + currentQueue.length) % currentQueue.length;
+      playAtIndex(prevIdx);
+    }
+
+    nextBtn.addEventListener("click", playNextInQueue);
+    prevBtn.addEventListener("click", playPrevInQueue);
+    miniNextBtn.addEventListener("click", playNextInQueue);
+    miniPrevBtn.addEventListener("click", playPrevInQueue);
+
+    autoNextToggle.addEventListener("click", () => {
+      autoNextEnabled = !autoNextEnabled;
+      autoNextToggle.classList.toggle("active", autoNextEnabled);
+      autoNextToggle.textContent = autoNextEnabled ? "Avto: Yoniq" : "Avto: O‘chiq";
+    });
+
+    miniPlayPauseBtn.addEventListener("click", () => {
+      if (!ytReady || !ytPlayer) return;
+      const state = ytPlayer.getPlayerState();
+      if (state === YT.PlayerState.PLAYING) {
+        ytPlayer.pauseVideo();
+      } else {
+        ytPlayer.playVideo();
+      }
+    });
+
+    function extractYouTubeId(text) {
+      const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=|shorts\/)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const match = text.match(regex);
+      return match ? match[1] : null;
+    }
+
+    function formatDuration(sec) {
+      if (!sec || sec <= 0) return "";
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h > 0) return `${h}:${m < 10 ? "0" + m : m}:${s < 10 ? "0" + s : s}`;
+      return `${m}:${s < 10 ? "0" + s : s}`;
+    }
+
+    function formatIsoDuration(iso) {
+      if (!iso) return "";
+      const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+      if (!m) return "";
+      const sec = (parseInt(m[1] || 0) * 3600) + (parseInt(m[2] || 0) * 60) + parseInt(m[3] || 0);
+      return formatDuration(sec);
+    }
+
+    // Barcha kontentlarni qidirish uchun ochiq zaxira serverlar (filter=all)
+    const FALLBACK_ENDPOINTS = [
+      { type: "piped", url: "https://pipedapi.kavin.rocks/search?filter=all&q=" },
+      { type: "piped", url: "https://pipedapi.adminforge.de/search?filter=all&q=" },
+      { type: "invidious", url: "https://invidious.fdn.fr/api/v1/search?type=video&q=" },
+      { type: "invidious", url: "https://iv.ggtyler.dev/api/v1/search?type=video&q=" }
+    ];
+
+    async function fetchWithTimeout(url, ms = 5000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return await res.json();
+      } catch (e) {
+        clearTimeout(timer);
+        throw e;
+      }
+    }
+
+    // Rasmiy YouTube Data API v3 orqali barcha kontentni olish
+    async function searchViaOfficialApi(query, isTrending = false) {
+      if (isTrending) {
+        const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&chart=mostPopular&maxResults=24&key=${encodeURIComponent(ytApiKey)}`;
+        const data = await fetchWithTimeout(url);
+        return (data.items || []).map(it => ({
+          id: it.id,
+          title: it.snippet.title,
+          channel: it.snippet.channelTitle,
+          thumb: it.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${it.id}/mqdefault.jpg`,
+          duration: formatIsoDuration(it.contentDetails?.duration)
+        }));
+      } else {
+        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=24&q=${encodeURIComponent(query)}&key=${encodeURIComponent(ytApiKey)}`;
+        const data = await fetchWithTimeout(url);
+        return (data.items || [])
+          .filter(it => it.id && it.id.videoId)
+          .map(it => ({
+            id: it.id.videoId,
+            title: it.snippet.title,
+            channel: it.snippet.channelTitle,
+            thumb: it.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${it.id.videoId}/mqdefault.jpg`,
+            duration: ""
+          }));
+      }
+    }
+
+    async function loadTrendingOrSearch(query, isTrending = false) {
+      const trimmed = query.trim();
+      if (!trimmed) return;
+
+      // To'g'ridan-to'g'ri YouTube link tashlangan bo'lsa
+      const directId = extractYouTubeId(trimmed);
+      if (directId) {
+        const customItem = {
+          id: directId,
+          title: "YouTube Havola Orqali Video",
+          channel: "To‘g‘ridan-to‘g‘ri ijro",
+          thumb: `https://i.ytimg.com/vi/${directId}/mqdefault.jpg`,
+          duration: ""
+        };
+        currentQueue.unshift(customItem);
+        renderQueue(trimmed);
+        playAtIndex(0);
+        return;
+      }
+
+      resultsHeading.textContent = isTrending ? "🔥 Trenddagi videolar yuklanmoqda..." : `«${trimmed}» qidirilmoqda...`;
+      resultsContainer.innerHTML = `<div class="status-msg">Yuklanmoqda...</div>`;
+
+      // 1. Agar foydalanuvchi YouTube Data API kalitini kiritgan bo'lsa
+      if (ytApiKey) {
+        try {
+          const items = await searchViaOfficialApi(trimmed, isTrending);
+          if (items.length > 0) {
+            currentQueue = items;
+            renderQueue(isTrending ? "🔥 Trenddagi videolar (Rasmiy API)" : `Natijalar: ${trimmed}`);
+            if (currentIndex === -1) playAtIndex(0);
+            return;
+          }
+        } catch (err) {
+          // Kalit noto'g'ri bo'lsa yoki kvota tugasa, avtomatik zaxira serverga o'tadi
+        }
+      }
+
+      // 2. Zaxira ochiq serverlar orqali barcha kontentlarni yuklash
+      const effectiveQuery = isTrending ? "Top Music Videos & Popular Clips 2026" : trimmed;
+      for (const ep of FALLBACK_ENDPOINTS) {
+        try {
+          const data = await fetchWithTimeout(ep.url + encodeURIComponent(effectiveQuery));
+          let items = [];
+
+          if (ep.type === "piped" && data && Array.isArray(data.items)) {
+            items = data.items
+              .filter(it => it.url && it.url.includes("v="))
+              .map(it => {
+                const id = it.url.split("v=")[1].split("&")[0];
+                return {
+                  id,
+                  title: it.title,
+                  channel: it.uploaderName || "YouTube",
+                  thumb: it.thumbnail || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+                  duration: formatDuration(it.duration)
+                };
+              });
+          } else if (ep.type === "invidious" && Array.isArray(data)) {
+            items = data
+              .filter(it => it.videoId)
+              .map(it => ({
+                id: it.videoId,
+                title: it.title,
+                channel: it.author || "YouTube",
+                thumb: `https://i.ytimg.com/vi/${it.videoId}/mqdefault.jpg`,
+                duration: formatDuration(it.lengthSeconds)
+              }));
+          }
+
+          if (items.length > 0) {
+            currentQueue = items;
+            renderQueue(isTrending ? "🔥 Mashhur videolar va musiqalar" : `Natijalar: ${trimmed}`);
+            if (currentIndex === -1) playAtIndex(0);
+            return;
+          }
+        } catch (err) {}
+      }
+
+      resultsHeading.textContent = "Qidiruv natijasi";
+      resultsContainer.innerHTML = `
+        <div class="status-msg">
+          Serverga ulanib bo‘lmadi. Tepadan <b>🔑 API</b> tugmasi orqali YouTube Data API kalitingizni ulashingiz yoki istalgan YouTube havolasini qidiruv qatoriga tashlashingiz mumkin.
+        </div>`;
+    }
+
+    function renderQueue(headingText) {
+      resultsHeading.textContent = headingText;
+      resultsContainer.innerHTML = "";
+
+      currentQueue.forEach((item, index) => {
+        const card = document.createElement("div");
+        card.className = "video-card" + (index === currentIndex ? " playing" : "");
+        card.innerHTML = `
+          <div class="thumb-wrap">
+            <img src="${item.thumb}" loading="lazy" alt="" />
+            ${item.duration ? `<span class="duration-badge">${item.duration}</span>` : ""}
+          </div>
+          <div class="card-info">
+            <div class="card-title">${escapeHtml(item.title)}</div>
+            <div class="card-channel">${escapeHtml(item.channel)}</div>
+          </div>
+        `;
+        card.addEventListener("click", () => playAtIndex(index));
+        resultsContainer.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    searchForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+      loadTrendingOrSearch(searchInput.value, false);
+    });
+
+    document.getElementById("quickChips").addEventListener("click", (e) => {
+      if (e.target.classList.contains("chip")) {
+        document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+        e.target.classList.add("active");
+        const isTrending = e.target.dataset.mode === "trending";
+        const q = e.target.dataset.q;
+        searchInput.value = isTrending ? "" : q;
+        loadTrendingOrSearch(q, isTrending);
+      }
+    });
+
+    // Dastlabki kontentlarni yuklash
+    loadTrendingOrSearch("Trendlar", true);
+
+    /* =========================================================
+       2. 120HZ VISUALIZER MODULI (BURCHAKDAGI DOIRA TUGMA)
+       ========================================================= */
+    const fabVisualizer = document.getElementById("fabVisualizer");
+    const visualizerOverlay = document.getElementById("visualizerOverlay");
+    const closeVisBtn = document.getElementById("closeVisBtn");
+    const micPromptCard = document.getElementById("micPromptCard");
+    const startMicBtn = document.getElementById("startMicBtn");
+    const startTabAudioBtn = document.getElementById("startTabAudioBtn");
+    const errorMsg = document.getElementById("errorMsg");
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d");
+    const hud = document.getElementById("hud");
+    const colorPicker = document.getElementById("colorPicker");
+    const sensitivitySlider = document.getElementById("sensitivity");
+    const modeBtn = document.getElementById("modeBtn");
+    const hideHudBtn = document.getElementById("hideHudBtn");
+    const showHudBtn = document.getElementById("showHudBtn");
+    const fpsBadge = document.getElementById("fpsBadge");
+
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === "function" && !/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      startTabAudioBtn.style.display = "inline-block";
+    }
+
+    const THEMES = [
+      { name: "Neon Yashil", primary: "#00ff66", bright: "#39ff14", tip: "#b5ffd1", bg: "#020804", rgb: [0, 255, 102] },
+      { name: "Kiber Ko‘k",  primary: "#00e5ff", bright: "#18ffff", tip: "#c4faff", bg: "#02070a", rgb: [0, 229, 255] },
+      { name: "Binafsha",    primary: "#c400ff", bright: "#df52ff", tip: "#f3c7ff", bg: "#07020a", rgb: [196, 0, 255] },
+      { name: "Olovrang",    primary: "#ff9100", bright: "#ffab00", tip: "#ffe5b4", bg: "#0a0501", rgb: [255, 145, 0] },
+      { name: "Qizil Neon",  primary: "#ff1744", bright: "#ff5252", tip: "#ffcdd2", bg: "#0a0203", rgb: [255, 23, 68] },
+      { name: "RGB Kamalak", isRainbow: true, primary: "#00ff66", bright: "#39ff14", tip: "#ffffff", bg: "#030408", rgb: [0, 255, 102] }
+    ];
+
+    let currentTheme = THEMES[0];
+    let rainbowHue = 135;
+
+    function createGlowCanvas(colorInner, colorMid) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext("2d");
+      const grad = g.createRadialGradient(128, 128, 4, 128, 128, 128);
+      grad.addColorStop(0, colorInner);
+      grad.addColorStop(0.5, colorMid);
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+      return c;
+    }
+
+    let activeGlowSprite = createGlowCanvas("rgba(0, 255, 102, 0.55)", "rgba(0, 210, 85, 0.16)");
+    const rainbowSprites = [];
+    for (let i = 0; i < 12; i++) {
+      const h = i * 30;
+      rainbowSprites.push(createGlowCanvas(`hsla(${h}, 100%, 55%, 0.55)`, `hsla(${h}, 100%, 45%, 0.16)`));
+    }
+
+    function applyTheme(index) {
+      currentTheme = THEMES[index];
+      const root = document.documentElement.style;
+      root.setProperty("--primary", currentTheme.primary);
+      root.setProperty("--bright", currentTheme.bright);
+      root.setProperty("--tip", currentTheme.tip);
+      root.setProperty("--bg", currentTheme.bg);
+      root.setProperty("--rgb", currentTheme.rgb.join(", "));
+
+      if (!currentTheme.isRainbow) {
+        const [r, g, b] = currentTheme.rgb;
+        activeGlowSprite = createGlowCanvas(
+          `rgba(${r}, ${g}, ${b}, 0.55)`,
+          `rgba(${Math.floor(r * 0.8)}, ${Math.floor(g * 0.8)}, ${Math.floor(b * 0.8)}, 0.16)`
+        );
+      }
+
+      document.querySelectorAll(".swatch").forEach((el, i) => {
+        el.classList.toggle("active", i === index);
+      });
+    }
+
+    THEMES.forEach((theme, index) => {
+      const btn = document.createElement("button");
+      btn.className = "swatch" + (theme.isRainbow ? " rainbow" : "") + (index === 0 ? " active" : "");
+      btn.title = theme.name;
+      if (!theme.isRainbow) btn.style.backgroundColor = theme.primary;
+      btn.addEventListener("click", () => applyTheme(index));
+      colorPicker.appendChild(btn);
+    });
+
+    let audioCtx, analyser, freqData, timeData;
+    let smoothFreq, smoothTime;
+    let width = 0, height = 0, dpr = 1;
+    let audioReady = false;
+    let visVisible = false;
+    let visualMode = 0;
+    let shockwaves = [];
+    let particles = [];
+    let smoothBass = 0, smoothHigh = 0;
+    let avgBass = 0;
+    let beatTimer = 0;
+    let lastTime = performance.now();
+    let frameCounter = 0, fpsTimer = 0;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = currentTheme.bg;
+      ctx.fillRect(0, 0, width, height);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function initParticles() {
+      particles = [];
+      const count = Math.min(75, Math.floor((width * height) / 15000));
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          angle: Math.random() * Math.PI * 2,
+          dist: Math.random() * Math.max(width, height) * 0.5,
+          size: Math.random() * 2.2 + 1.1,
+          speed: Math.random() * 45 + 20
+        });
+      }
+    }
+    initParticles();
+
+    async function initAudioStream(useTabAudio = false) {
+      errorMsg.style.display = "none";
+      try {
+        let stream;
+        if (useTabAudio) {
+          stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        } else {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl: false
+              }
+            });
+          } catch {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          }
+        }
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+
+        const source = audioCtx.createMediaStreamSource(stream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.45;
+        source.connect(analyser);
+
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        timeData = new Uint8Array(analyser.fftSize);
+        smoothFreq = new Float32Array(analyser.frequencyBinCount);
+        smoothTime = new Float32Array(analyser.fftSize);
+        smoothTime.fill(128);
+
+        micPromptCard.style.display = "none";
+        hud.style.display = "flex";
+        audioReady = true;
+        lastTime = performance.now();
+        requestAnimationFrame(animate);
+      } catch (err) {
+        errorMsg.textContent = "Ovoz manbaiga ruxsat berilmadi. Brauzer sozlamalaridan ruxsat bering.";
+        errorMsg.style.display = "block";
+      }
+    }
+
+    fabVisualizer.addEventListener("click", () => {
+      visualizerOverlay.classList.add("open");
+      visVisible = true;
+      resize();
+      if (audioReady) {
+        lastTime = performance.now();
+        requestAnimationFrame(animate);
+      }
+    });
+
+    closeVisBtn.addEventListener("click", () => {
+      visualizerOverlay.classList.remove("open");
+      visVisible = false;
+    });
+
+    startMicBtn.addEventListener("click", () => initAudioStream(false));
+    startTabAudioBtn.addEventListener("click", () => initAudioStream(true));
+
+    function animate(now) {
+      if (!audioReady || !visVisible) return;
+      requestAnimationFrame(animate);
+
+      const dt = Math.min((now - lastTime) * 0.001, 0.05);
+      lastTime = now;
+
+      frameCounter++;
+      fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        fpsBadge.textContent = Math.round(frameCounter / fpsTimer) + " FPS";
+        frameCounter = 0;
+        fpsTimer = 0;
+      }
+
+      analyser.getByteFrequencyData(freqData);
+      analyser.getByteTimeDomainData(timeData);
+
+      const sens = parseFloat(sensitivitySlider.value);
+      const attackLerp = 1 - Math.exp(-42 * dt);
+      const releaseLerp = 1 - Math.exp(-15 * dt);
+
+      for (let i = 0; i < freqData.length; i++) {
+        const target = Math.min(255, freqData[i] * sens);
+        const cur = smoothFreq[i];
+        smoothFreq[i] = cur + (target - cur) * (target > cur ? attackLerp : releaseLerp);
+      }
+
+      const waveLerp = 1 - Math.exp(-36 * dt);
+      for (let i = 0; i < timeData.length; i += 2) {
+        smoothTime[i] += (timeData[i] - smoothTime[i]) * waveLerp;
+      }
+
+      let bassSum = 0;
+      for (let i = 1; i <= 10; i++) bassSum += smoothFreq[i];
+      smoothBass = bassSum / 10;
+
+      let highSum = 0;
+      for (let i = 56; i <= 135; i++) highSum += smoothFreq[i];
+      smoothHigh = highSum / 80;
+
+      let primaryColor, brightColor, tipColor, glowColorAlpha, ringGlowAlpha, currentGlowImg;
+      if (currentTheme.isRainbow) {
+        rainbowHue = (rainbowHue + (35 + (smoothBass / 255) * 65) * dt) % 360;
+        const h = Math.floor(rainbowHue);
+        const h2 = (h + 25) % 360;
+        primaryColor = `hsl(${h}, 100%, 52%)`;
+        brightColor = `hsl(${h2}, 100%, 60%)`;
+        tipColor = "#ffffff";
+        glowColorAlpha = `hsla(${h}, 100%, 52%, 0.22)`;
+        ringGlowAlpha = `hsla(${h2}, 100%, 55%, 0.28)`;
+        currentGlowImg = rainbowSprites[Math.floor(rainbowHue / 30) % 12];
+      } else {
+        const [r, g, b] = currentTheme.rgb;
+        primaryColor = currentTheme.primary;
+        brightColor = currentTheme.bright;
+        tipColor = currentTheme.tip;
+        glowColorAlpha = `rgba(${r}, ${g}, ${b}, 0.22)`;
+        ringGlowAlpha = `rgba(${r}, ${g}, ${b}, 0.28)`;
+        currentGlowImg = activeGlowSprite;
+      }
+
+      const avgLerp = 1 - Math.exp(-5 * dt);
+      avgBass = avgBass + (smoothBass - avgBass) * avgLerp;
+      if (beatTimer > 0) beatTimer -= dt;
+
+      if (smoothBass > avgBass * 1.15 && smoothBass > 110 && beatTimer <= 0) {
+        shockwaves.push({
+          radius: Math.min(width, height) * 0.14,
+          alpha: 0.85,
+          lineWidth: 2.5 + (smoothBass / 255) * 4,
+          hue: Math.floor(rainbowHue)
+        });
+        beatTimer = 0.14;
+      }
+
+      const fadeAlpha = 1 - Math.exp(-22 * dt);
+      ctx.globalAlpha = fadeAlpha;
+      ctx.fillStyle = currentTheme.bg;
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalAlpha = 1;
+
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+
+      const glowSize = Math.min(width, height) * (0.65 + (smoothBass / 255) * 0.45);
+      ctx.globalAlpha = 0.35 + (smoothBass / 255) * 0.55;
+      ctx.drawImage(currentGlowImg, cx - glowSize * 0.5, cy - glowSize * 0.5, glowSize, glowSize);
+      ctx.globalAlpha = 1;
+
+      const speedMult = 1 + (smoothBass / 255) * 5.5 + (smoothHigh / 255) * 2.5;
+      const maxDist = Math.hypot(cx, cy);
+      ctx.fillStyle = brightColor;
+      ctx.beginPath();
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.dist += p.speed * speedMult * dt;
+        if (p.dist > maxDist) {
+          p.dist = 16;
+          p.angle = Math.random() * Math.PI * 2;
+        }
+        const px = cx + Math.cos(p.angle) * p.dist;
+        const py = cy + Math.sin(p.angle) * p.dist;
+        const r = p.size * (0.8 + (p.dist / maxDist) * 0.7 + smoothHigh / 500);
+        ctx.moveTo(px + r, py);
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
+      const palette = { primaryColor, brightColor, tipColor, glowColorAlpha, ringGlowAlpha };
+
+      if (visualMode === 0) {
+        drawCircularMode(cx, cy, smoothBass, sens, palette);
+      } else {
+        drawBarMode(palette);
+      }
+
+      const [tr, tg, tb] = currentTheme.rgb;
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.radius += (280 + (smoothBass / 255) * 360) * dt;
+        sw.alpha -= 1.35 * dt;
+        if (sw.alpha <= 0) {
+          shockwaves.splice(i, 1);
+          continue;
+        }
+        ctx.strokeStyle = currentTheme.isRainbow
+          ? `hsla(${sw.hue}, 100%, 58%, ${sw.alpha})`
+          : `rgba(${tr}, ${tg}, ${tb}, ${sw.alpha})`;
+        ctx.lineWidth = sw.lineWidth;
+        ctx.beginPath();
+        ctx.arc(cx, cy, sw.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    function drawCircularMode(cx, cy, bass, sens, palette) {
+      const minDim = Math.min(width, height);
+      const shakeAmt = bass > 175 ? ((bass - 175) / 80) * 4 : 0;
+      const shakeX = shakeAmt ? (Math.random() - 0.5) * shakeAmt : 0;
+      const shakeY = shakeAmt ? (Math.random() - 0.5) * shakeAmt : 0;
+      const baseRadius = minDim * 0.15 + (bass / 255) * (minDim * 0.068);
+
+      ctx.save();
+      ctx.translate(cx + shakeX, cy + shakeY);
+
+      const bars = 96;
+      const half = bars * 0.5;
+      const maxBarHeight = minDim * 0.24;
+      const lineW = Math.max(2, minDim / 270);
+
+      const x1Arr = new Float32Array(bars);
+      const y1Arr = new Float32Array(bars);
+      const x2Arr = new Float32Array(bars);
+      const y2Arr = new Float32Array(bars);
+      const valArr = new Float32Array(bars);
+
+      for (let i = 0; i < bars; i++) {
+        const idx = i < half ? i : bars - i;
+        const freqIndex = Math.floor((idx / half) * 110) + 1;
+        const val = smoothFreq[freqIndex];
+        valArr[i] = val;
+        const barH = (val / 255) * maxBarHeight + 4;
+
+        const angle = (i / bars) * Math.PI * 2 - Math.PI * 0.5;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+
+        x1Arr[i] = cos * baseRadius;
+        y1Arr[i] = sin * baseRadius;
+        x2Arr[i] = cos * (baseRadius + barH);
+        y2Arr[i] = sin * (baseRadius + barH);
+      }
+
+      ctx.lineCap = "round";
+      ctx.strokeStyle = palette.glowColorAlpha;
+      ctx.lineWidth = lineW * 2.7;
+      ctx.beginPath();
+      for (let i = 0; i < bars; i++) {
+        ctx.moveTo(x1Arr[i], y1Arr[i]);
+        ctx.lineTo(x2Arr[i], y2Arr[i]);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.primaryColor;
+      ctx.lineWidth = lineW;
+      ctx.beginPath();
+      for (let i = 0; i < bars; i++) {
+        ctx.moveTo(x1Arr[i], y1Arr[i]);
+        ctx.lineTo(x2Arr[i], y2Arr[i]);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.tipColor;
+      ctx.lineWidth = lineW;
+      ctx.beginPath();
+      for (let i = 0; i < bars; i++) {
+        if (valArr[i] > 165) {
+          ctx.moveTo(x1Arr[i] + (x2Arr[i] - x1Arr[i]) * 0.72, y1Arr[i] + (y2Arr[i] - y1Arr[i]) * 0.72);
+          ctx.lineTo(x2Arr[i], y2Arr[i]);
+        }
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.ringGlowAlpha;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, baseRadius - 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.brightColor;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, baseRadius - 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.tipColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const innerR = baseRadius - 12;
+      const step = 4;
+      const points = Math.floor(smoothTime.length / step);
+      const sliceWidth = (innerR * 2) / (points - 1);
+
+      let prevX = -innerR;
+      let prevY = 0;
+      ctx.moveTo(prevX, prevY);
+
+      for (let p = 1; p < points; p++) {
+        const idx = p * step;
+        const x = -innerR + p * sliceWidth;
+        const v = (smoothTime[idx] - 128) / 128;
+        const maxWaveY = Math.sqrt(Math.max(0, innerR * innerR - x * x));
+        const y = Math.max(-maxWaveY, Math.min(maxWaveY, v * innerR * 0.72 * sens));
+
+        const midX = (prevX + x) * 0.5;
+        const midY = (prevY + y) * 0.5;
+        ctx.quadraticCurveTo(prevX, prevY, midX, midY);
+        prevX = x;
+        prevY = y;
+      }
+      ctx.lineTo(innerR, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawRoundedBar(x, y, w, h, r) {
+      const radius = Math.min(r, w * 0.5, h * 0.5);
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    function drawBarMode(palette) {
+      const barCount = width < 600 ? 48 : 84;
+      const gap = 4;
+      const totalWidth = width * 0.88;
+      const startX = (width - totalWidth) * 0.5;
+      const barWidth = (totalWidth - gap * (barCount - 1)) / barCount;
+      const centerY = height * 0.5;
+      const maxH = height * 0.36;
+
+      const heights = new Float32Array(barCount);
+      for (let i = 0; i < barCount; i++) {
+        const distFromCenter = Math.abs(i - barCount * 0.5) / (barCount * 0.5);
+        const freqIndex = Math.floor(distFromCenter * 100) + 1;
+        heights[i] = Math.max(6, (smoothFreq[freqIndex] / 255) * maxH);
+      }
+
+      ctx.fillStyle = palette.glowColorAlpha;
+      ctx.beginPath();
+      for (let i = 0; i < barCount; i++) {
+        const x = startX + i * (barWidth + gap) - 2;
+        const barH = heights[i] + 4;
+        drawRoundedBar(x, centerY - barH, barWidth + 4, barH * 2, (barWidth + 4) * 0.5);
+      }
+      ctx.fill();
+
+      ctx.fillStyle = palette.primaryColor;
+      ctx.beginPath();
+      for (let i = 0; i < barCount; i++) {
+        const x = startX + i * (barWidth + gap);
+        const barH = heights[i];
+        drawRoundedBar(x, centerY - barH, barWidth, barH * 2, barWidth * 0.5);
+      }
+      ctx.fill();
+    }
+
+    modeBtn.addEventListener("click", () => {
+      visualMode = visualMode === 0 ? 1 : 0;
+      modeBtn.textContent = visualMode === 0 ? "Doira" : "Ustunlar";
+    });
+
+    hideHudBtn.addEventListener("click", () => {
+      hud.classList.add("hidden");
+      showHudBtn.style.display = "block";
+    });
+
+    showHudBtn.addEventListener("click", () => {
+      hud.classList.remove("hidden");
+      showHudBtn.style.display = "none";
+    });
+  </script>
+</body>
+</html>
