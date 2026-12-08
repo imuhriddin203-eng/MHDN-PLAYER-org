@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MHDN player — Barcha YouTube Kontent + 120Hz Visualizer</title>
+  <title>MHDN player — Cheksiz YouTube + 120Hz Visualizer</title>
   <style>
     :root {
       --primary: #00ff66;
@@ -35,7 +35,7 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(3, 9, 6, 0.95);
+      background: rgba(3, 9, 6, 0.96);
       border-bottom: 1px solid rgba(var(--rgb), 0.25);
       padding: 10px 14px;
       display: flex;
@@ -144,7 +144,7 @@
     main {
       max-width: 980px;
       margin: 0 auto;
-      padding: 12px 14px 105px;
+      padding: 12px 14px 110px;
     }
 
     .player-wrapper {
@@ -334,6 +334,41 @@
       line-height: 1.5;
     }
 
+    /* Pastga tushganda cheksiz yuklash indikatori */
+    #scrollSentinel {
+      margin-top: 18px;
+      padding: 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .load-more-btn {
+      background: rgba(var(--rgb), 0.12);
+      color: var(--primary);
+      border: 1px solid rgba(var(--rgb), 0.35);
+      padding: 8px 18px;
+      border-radius: 50px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .spinner-dots {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      color: var(--primary);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .spinner-dots.active {
+      display: inline-flex;
+    }
+
     /* API Kalit oynasi (Modal) */
     #apiModal {
       position: fixed;
@@ -477,7 +512,6 @@
       transform: translateZ(0);
     }
 
-    /* Visualizer ichidagi yuqori mini-pleyerga boshqaruv */
     #visTopBar {
       position: fixed;
       top: 14px;
@@ -535,7 +569,6 @@
       font-size: 0.72rem;
     }
 
-    /* Mikrofon ruxsati kartasi */
     #micPromptCard {
       position: fixed;
       top: 50%;
@@ -601,7 +634,6 @@
       display: none;
     }
 
-    /* Visualizer pastki HUD paneli */
     #hud {
       position: fixed;
       bottom: 16px;
@@ -712,7 +744,7 @@
         <input type="text" id="searchInput" placeholder="Video, musiqa, kanal qidiring yoki link tashlang..." autocomplete="off" />
         <button type="submit">Izlash</button>
       </form>
-      <button class="api-key-btn" id="openApiModalBtn" title="YouTube Data API v3 kalitini ulash">🔑 API</button>
+      <button class="api-key-btn" id="openApiModalBtn" title="YouTube Data API v3 kaliti">🔑 API</button>
     </div>
     <div class="chips" id="quickChips">
       <button class="chip active" data-mode="trending" data-q="Trendlar">🔥 Trendlar</button>
@@ -745,25 +777,31 @@
 
     <div class="section-label">
       <span id="resultsHeading">Barcha videolar ro‘yxati</span>
-      <span id="queueCounter" style="font-size:0.75rem;opacity:0.8;"></span>
+      <span id="queueCounter" style="font-size:0.75rem;opacity:0.85;"></span>
     </div>
     <div id="resultsContainer" class="results-list"></div>
+
+    <!-- Pastga tushganda avtomatik yangi videolar yuklash qismi -->
+    <div id="scrollSentinel">
+      <div class="spinner-dots" id="bottomLoader">⏳ Yana videolar yuklanmoqda...</div>
+      <button class="load-more-btn" id="manualLoadMoreBtn" style="display:none;">Yana yuklash</button>
+    </div>
   </main>
 
   <!-- API Kalit kiritish oynasi -->
   <div id="apiModal">
     <div class="modal-box">
       <h3>YouTube Data API v3 Kaliti</h3>
-      <p>Google Cloud’dan olingan API kalitni kiritsangiz, YouTube’dagi barcha ochiq videolar va trendlar to‘g‘ridan-to‘g‘ri yuklanadi. Bo‘sh qoldirsangiz, avtomatik zaxira serverlar ishlaydi.</p>
+      <p>Kalit kod ichiga yozilgan bo‘lsa doimiy ishlaydi. Shu yerdan ham vaqtinchalik almashtirishingiz mumkin.</p>
       <input type="text" id="apiKeyInput" placeholder="AIzaSy..." autocomplete="off" />
       <div class="modal-actions">
-        <button class="btn-secondary" id="closeApiModalBtn">Bekor qilish</button>
+        <button class="btn-secondary" id="closeApiModalBtn">Yopish</button>
         <button class="btn-primary" id="saveApiKeyBtn">Saqlash</button>
       </div>
     </div>
   </div>
 
-  <!-- O'ng pastki burchakdagi DOIRA Visualizer tugmasi -->
+  <!-- O'ng pastki burchakdagi DOIRA visualizer tugmasi -->
   <button id="fabVisualizer" title="Visualizerni ochish">
     <div class="fab-bars">
       <span></span><span></span><span></span><span></span>
@@ -814,14 +852,33 @@
 
   <script>
     /* =========================================================
-       1. YOUTUBE BARCHA KONTENT + AVTO-KEYINGI NAVBAT MODULI
+       0. DOIMIY YOUTUBE DATA API V3 KALITI (SHU YERGA YOZING)
+       ========================================================= */
+    const BUILTIN_YT_API_KEY = ""; // Masalan: "AIzaSyD-xxxxxxxxxxxxxxxxxxxxxxxx"
+
+    function getActiveApiKey() {
+      const saved = (localStorage.getItem("yt_data_api_key") || "").trim();
+      if (saved) return saved;
+      return (BUILTIN_YT_API_KEY || "").trim();
+    }
+
+    /* =========================================================
+       1. CHEKSIZ YOUTUBE QIDIRUV + AVTO-KEYINGI NAVBAT MODULI
        ========================================================= */
     let ytPlayer = null;
     let ytReady = false;
     let currentQueue = [];
+    let seenVideoIds = new Set();
     let currentIndex = -1;
     let autoNextEnabled = true;
-    let ytApiKey = localStorage.getItem("yt_data_api_key") || "";
+
+    // Cheksiz yuklash (Pagination) holati
+    let activeQuery = "Trendlar";
+    let activeIsTrending = true;
+    let nextPageToken = null;
+    let fallbackPage = 1;
+    let isLoadingMore = false;
+    let hasMoreResults = true;
 
     const searchForm = document.getElementById("searchForm");
     const searchInput = document.getElementById("searchInput");
@@ -837,6 +894,9 @@
     const miniPrevBtn = document.getElementById("miniPrevBtn");
     const miniPlayPauseBtn = document.getElementById("miniPlayPauseBtn");
     const miniNextBtn = document.getElementById("miniNextBtn");
+    const bottomLoader = document.getElementById("bottomLoader");
+    const manualLoadMoreBtn = document.getElementById("manualLoadMoreBtn");
+    const scrollSentinel = document.getElementById("scrollSentinel");
 
     // API Modal boshqaruvi
     const apiModal = document.getElementById("apiModal");
@@ -846,7 +906,7 @@
     const apiKeyInput = document.getElementById("apiKeyInput");
 
     function updateApiBadge() {
-      if (ytApiKey) {
+      if (getActiveApiKey()) {
         openApiModalBtn.classList.add("connected");
         openApiModalBtn.textContent = "🔑 API ✓";
       } else {
@@ -857,7 +917,7 @@
     updateApiBadge();
 
     openApiModalBtn.addEventListener("click", () => {
-      apiKeyInput.value = ytApiKey;
+      apiKeyInput.value = getActiveApiKey();
       apiModal.classList.add("open");
     });
 
@@ -866,15 +926,15 @@
     });
 
     saveApiKeyBtn.addEventListener("click", () => {
-      ytApiKey = apiKeyInput.value.trim();
-      if (ytApiKey) {
-        localStorage.setItem("yt_data_api_key", ytApiKey);
+      const val = apiKeyInput.value.trim();
+      if (val) {
+        localStorage.setItem("yt_data_api_key", val);
       } else {
         localStorage.removeItem("yt_data_api_key");
       }
       updateApiBadge();
       apiModal.classList.remove("open");
-      loadTrendingOrSearch("Trendlar", true);
+      startNewSearch(activeQuery, activeIsTrending);
     });
 
     function createYouTubePlayer(initialVideoId) {
@@ -892,7 +952,6 @@
             ytReady = true;
           },
           onStateChange: (event) => {
-            // Video tugaganda avtomatik keyingisiga o'tish
             if (event.data === YT.PlayerState.ENDED && autoNextEnabled) {
               playNextInQueue();
             }
@@ -903,7 +962,6 @@
             }
           },
           onError: () => {
-            // Agar video muallif tomonidan bloklangan bo'lsa, avtomatik keyingisiga sakraydi
             if (autoNextEnabled && currentQueue.length > 1) {
               currentTrackChannel.textContent = "Video tashqi ijrodan cheklangan — keyingisiga o‘tilmoqda...";
               setTimeout(() => playNextInQueue(), 1200);
@@ -922,15 +980,24 @@
       createYouTubePlayer("jfKfPfyJRdk");
     }
 
+    function updateQueueStatusText() {
+      if (currentIndex >= 0 && currentQueue[currentIndex]) {
+        const item = currentQueue[currentIndex];
+        currentTrackChannel.textContent = `${item.channel} • (${currentIndex + 1} / ${currentQueue.length})`;
+        miniTrackTitle.textContent = `${currentIndex + 1}/${currentQueue.length} • ${item.title}`;
+        queueCounter.textContent = `Navbat: ${currentIndex + 1} / ${currentQueue.length}`;
+      } else if (currentQueue.length > 0) {
+        queueCounter.textContent = `Yuklandi: ${currentQueue.length} ta`;
+      }
+    }
+
     function playAtIndex(index) {
       if (index < 0 || index >= currentQueue.length) return;
       currentIndex = index;
       const item = currentQueue[index];
 
       currentTrackTitle.textContent = item.title;
-      currentTrackChannel.textContent = `${item.channel} • (${index + 1} / ${currentQueue.length})`;
-      miniTrackTitle.textContent = `${index + 1}/${currentQueue.length} • ${item.title}`;
-      queueCounter.textContent = `Navbat: ${index + 1} / ${currentQueue.length}`;
+      updateQueueStatusText();
 
       if (ytReady && ytPlayer && typeof ytPlayer.loadVideoById === "function") {
         ytPlayer.loadVideoById(item.id);
@@ -941,6 +1008,11 @@
       document.querySelectorAll(".video-card").forEach((card, idx) => {
         card.classList.toggle("playing", idx === index);
       });
+
+      // Agar oxirgi 3 ta videoga yetib kelsa, keyingilarini oldindan yuklab oladi
+      if (index >= currentQueue.length - 3 && hasMoreResults && !isLoadingMore) {
+        loadNextPage();
+      }
     }
 
     function playNextInQueue() {
@@ -999,15 +1071,7 @@
       return formatDuration(sec);
     }
 
-    // Barcha kontentlarni qidirish uchun ochiq zaxira serverlar (filter=all)
-    const FALLBACK_ENDPOINTS = [
-      { type: "piped", url: "https://pipedapi.kavin.rocks/search?filter=all&q=" },
-      { type: "piped", url: "https://pipedapi.adminforge.de/search?filter=all&q=" },
-      { type: "invidious", url: "https://invidious.fdn.fr/api/v1/search?type=video&q=" },
-      { type: "invidious", url: "https://iv.ggtyler.dev/api/v1/search?type=video&q=" }
-    ];
-
-    async function fetchWithTimeout(url, ms = 5000) {
+    async function fetchWithTimeout(url, ms = 5500) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), ms);
       try {
@@ -1021,22 +1085,26 @@
       }
     }
 
-    // Rasmiy YouTube Data API v3 orqali barcha kontentni olish
-    async function searchViaOfficialApi(query, isTrending = false) {
+    // Rasmiy YouTube Data API v3 orqali sahifalab (nextPageToken bilan) olish
+    async function fetchOfficialApiPage(query, isTrending, pageToken) {
+      const key = getActiveApiKey();
+      const tokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "";
+
       if (isTrending) {
-        const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&chart=mostPopular&maxResults=24&key=${encodeURIComponent(ytApiKey)}`;
+        const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&chart=mostPopular&maxResults=25${tokenParam}&key=${encodeURIComponent(key)}`;
         const data = await fetchWithTimeout(url);
-        return (data.items || []).map(it => ({
+        const items = (data.items || []).map(it => ({
           id: it.id,
           title: it.snippet.title,
           channel: it.snippet.channelTitle,
           thumb: it.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${it.id}/mqdefault.jpg`,
           duration: formatIsoDuration(it.contentDetails?.duration)
         }));
+        return { items, nextToken: data.nextPageToken || null };
       } else {
-        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=24&q=${encodeURIComponent(query)}&key=${encodeURIComponent(ytApiKey)}`;
+        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=25${tokenParam}&q=${encodeURIComponent(query)}&key=${encodeURIComponent(key)}`;
         const data = await fetchWithTimeout(url);
-        return (data.items || [])
+        const items = (data.items || [])
           .filter(it => it.id && it.id.videoId)
           .map(it => ({
             id: it.id.videoId,
@@ -1045,54 +1113,26 @@
             thumb: it.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${it.id.videoId}/mqdefault.jpg`,
             duration: ""
           }));
+        return { items, nextToken: data.nextPageToken || null };
       }
     }
 
-    async function loadTrendingOrSearch(query, isTrending = false) {
-      const trimmed = query.trim();
-      if (!trimmed) return;
+    // Zaxira ochiq serverlar orqali sahifalab olish
+    async function fetchFallbackPage(query, isTrending, pageNum) {
+      const effectiveQuery = isTrending ? "Top Music Videos & Popular Clips 2026" : query;
+      const endpoints = [
+        { type: "invidious", url: `https://invidious.fdn.fr/api/v1/search?type=video&page=${pageNum}&q=` },
+        { type: "invidious", url: `https://iv.ggtyler.dev/api/v1/search?type=video&page=${pageNum}&q=` },
+        ...(pageNum === 1 ? [
+          { type: "piped", url: "https://pipedapi.kavin.rocks/search?filter=all&q=" },
+          { type: "piped", url: "https://pipedapi.adminforge.de/search?filter=all&q=" }
+        ] : [])
+      ];
 
-      // To'g'ridan-to'g'ri YouTube link tashlangan bo'lsa
-      const directId = extractYouTubeId(trimmed);
-      if (directId) {
-        const customItem = {
-          id: directId,
-          title: "YouTube Havola Orqali Video",
-          channel: "To‘g‘ridan-to‘g‘ri ijro",
-          thumb: `https://i.ytimg.com/vi/${directId}/mqdefault.jpg`,
-          duration: ""
-        };
-        currentQueue.unshift(customItem);
-        renderQueue(trimmed);
-        playAtIndex(0);
-        return;
-      }
-
-      resultsHeading.textContent = isTrending ? "🔥 Trenddagi videolar yuklanmoqda..." : `«${trimmed}» qidirilmoqda...`;
-      resultsContainer.innerHTML = `<div class="status-msg">Yuklanmoqda...</div>`;
-
-      // 1. Agar foydalanuvchi YouTube Data API kalitini kiritgan bo'lsa
-      if (ytApiKey) {
-        try {
-          const items = await searchViaOfficialApi(trimmed, isTrending);
-          if (items.length > 0) {
-            currentQueue = items;
-            renderQueue(isTrending ? "🔥 Trenddagi videolar (Rasmiy API)" : `Natijalar: ${trimmed}`);
-            if (currentIndex === -1) playAtIndex(0);
-            return;
-          }
-        } catch (err) {
-          // Kalit noto'g'ri bo'lsa yoki kvota tugasa, avtomatik zaxira serverga o'tadi
-        }
-      }
-
-      // 2. Zaxira ochiq serverlar orqali barcha kontentlarni yuklash
-      const effectiveQuery = isTrending ? "Top Music Videos & Popular Clips 2026" : trimmed;
-      for (const ep of FALLBACK_ENDPOINTS) {
+      for (const ep of endpoints) {
         try {
           const data = await fetchWithTimeout(ep.url + encodeURIComponent(effectiveQuery));
           let items = [];
-
           if (ep.type === "piped" && data && Array.isArray(data.items)) {
             items = data.items
               .filter(it => it.url && it.url.includes("v="))
@@ -1117,30 +1157,27 @@
                 duration: formatDuration(it.lengthSeconds)
               }));
           }
-
-          if (items.length > 0) {
-            currentQueue = items;
-            renderQueue(isTrending ? "🔥 Mashhur videolar va musiqalar" : `Natijalar: ${trimmed}`);
-            if (currentIndex === -1) playAtIndex(0);
-            return;
-          }
+          if (items.length > 0) return items;
         } catch (err) {}
       }
-
-      resultsHeading.textContent = "Qidiruv natijasi";
-      resultsContainer.innerHTML = `
-        <div class="status-msg">
-          Serverga ulanib bo‘lmadi. Tepadan <b>🔑 API</b> tugmasi orqali YouTube Data API kalitingizni ulashingiz yoki istalgan YouTube havolasini qidiruv qatoriga tashlashingiz mumkin.
-        </div>`;
+      return [];
     }
 
-    function renderQueue(headingText) {
-      resultsHeading.textContent = headingText;
-      resultsContainer.innerHTML = "";
+    function appendNewCards(newItems) {
+      const startIndex = currentQueue.length;
+      const fragment = document.createDocumentFragment();
+      let addedCount = 0;
 
-      currentQueue.forEach((item, index) => {
+      newItems.forEach(item => {
+        if (seenVideoIds.has(item.id)) return;
+        seenVideoIds.add(item.id);
+
+        const queueIndex = currentQueue.length;
+        currentQueue.push(item);
+        addedCount++;
+
         const card = document.createElement("div");
-        card.className = "video-card" + (index === currentIndex ? " playing" : "");
+        card.className = "video-card" + (queueIndex === currentIndex ? " playing" : "");
         card.innerHTML = `
           <div class="thumb-wrap">
             <img src="${item.thumb}" loading="lazy" alt="" />
@@ -1151,10 +1188,128 @@
             <div class="card-channel">${escapeHtml(item.channel)}</div>
           </div>
         `;
-        card.addEventListener("click", () => playAtIndex(index));
-        resultsContainer.appendChild(card);
+        card.addEventListener("click", () => playAtIndex(queueIndex));
+        fragment.appendChild(card);
       });
+
+      resultsContainer.appendChild(fragment);
+      updateQueueStatusText();
+      return addedCount;
     }
+
+    async function startNewSearch(query, isTrending = false) {
+      const trimmed = query.trim();
+      if (!trimmed) return;
+
+      const directId = extractYouTubeId(trimmed);
+      if (directId) {
+        const customItem = {
+          id: directId,
+          title: "YouTube Havola Orqali Video",
+          channel: "To‘g‘ridan-to‘g‘ri ijro",
+          thumb: `https://i.ytimg.com/vi/${directId}/mqdefault.jpg`,
+          duration: ""
+        };
+        currentQueue = [];
+        seenVideoIds.clear();
+        resultsContainer.innerHTML = "";
+        appendNewCards([customItem]);
+        playAtIndex(0);
+        return;
+      }
+
+      activeQuery = trimmed;
+      activeIsTrending = isTrending;
+      nextPageToken = null;
+      fallbackPage = 1;
+      hasMoreResults = true;
+      currentQueue = [];
+      seenVideoIds.clear();
+
+      resultsHeading.textContent = isTrending ? "🔥 Trenddagi videolar yuklanmoqda..." : `«${trimmed}» qidirilmoqda...`;
+      resultsContainer.innerHTML = `<div class="status-msg" id="initialLoader">Yuklanmoqda...</div>`;
+      manualLoadMoreBtn.style.display = "none";
+
+      await loadNextPage(true);
+    }
+
+    async function loadNextPage(isInitial = false) {
+      if (isLoadingMore || !hasMoreResults) return;
+      isLoadingMore = true;
+
+      if (!isInitial) {
+        bottomLoader.classList.add("active");
+        manualLoadMoreBtn.style.display = "none";
+      }
+
+      let fetchedItems = [];
+      let usedOfficial = false;
+
+      if (getActiveApiKey()) {
+        try {
+          const res = await fetchOfficialApiPage(activeQuery, activeIsTrending, nextPageToken);
+          fetchedItems = res.items;
+          nextPageToken = res.nextToken;
+          hasMoreResults = Boolean(nextPageToken);
+          usedOfficial = true;
+        } catch (err) {
+          usedOfficial = false;
+        }
+      }
+
+      if (!usedOfficial) {
+        fetchedItems = await fetchFallbackPage(activeQuery, activeIsTrending, fallbackPage);
+        if (fetchedItems.length > 0) {
+          fallbackPage++;
+          hasMoreResults = fallbackPage <= 15;
+        } else {
+          hasMoreResults = false;
+        }
+      }
+
+      const initialLoader = document.getElementById("initialLoader");
+      if (initialLoader) initialLoader.remove();
+
+      if (isInitial) {
+        resultsHeading.textContent = activeIsTrending
+          ? (usedOfficial ? "🔥 Trenddagi videolar (Rasmiy API)" : "🔥 Mashhur videolar va musiqalar")
+          : `Natijalar: ${activeQuery}`;
+      }
+
+      const added = appendNewCards(fetchedItems);
+
+      if (isInitial && currentQueue.length === 0) {
+        resultsContainer.innerHTML = `
+          <div class="status-msg">
+            Video topilmadi yoki serverga ulanib bo‘lmadi. Tepadan <b>🔑 API</b> tugmasi orqali YouTube Data API kalitingizni ulashingiz mumkin.
+          </div>`;
+      } else if (isInitial && currentIndex === -1 && currentQueue.length > 0) {
+        playAtIndex(0);
+      }
+
+      isLoadingMore = false;
+      bottomLoader.classList.remove("active");
+      manualLoadMoreBtn.style.display = hasMoreResults ? "inline-block" : "none";
+    }
+
+    // Pastga tushganda avtomatik yuklash (IntersectionObserver + Scroll)
+    const scrollObserver = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting && hasMoreResults && !isLoadingMore) {
+        loadNextPage(false);
+      }
+    }, { rootMargin: "380px" });
+
+    scrollObserver.observe(scrollSentinel);
+
+    window.addEventListener("scroll", () => {
+      if (!hasMoreResults || isLoadingMore) return;
+      const scrollPos = window.innerHeight + window.scrollY;
+      if (scrollPos >= document.body.offsetHeight - 450) {
+        loadNextPage(false);
+      }
+    }, { passive: true });
+
+    manualLoadMoreBtn.addEventListener("click", () => loadNextPage(false));
 
     function escapeHtml(str) {
       return String(str)
@@ -1167,7 +1322,7 @@
     searchForm.addEventListener("submit", (e) => {
       e.preventDefault();
       document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
-      loadTrendingOrSearch(searchInput.value, false);
+      startNewSearch(searchInput.value, false);
     });
 
     document.getElementById("quickChips").addEventListener("click", (e) => {
@@ -1177,12 +1332,12 @@
         const isTrending = e.target.dataset.mode === "trending";
         const q = e.target.dataset.q;
         searchInput.value = isTrending ? "" : q;
-        loadTrendingOrSearch(q, isTrending);
+        startNewSearch(q, isTrending);
       }
     });
 
     // Dastlabki kontentlarni yuklash
-    loadTrendingOrSearch("Trendlar", true);
+    startNewSearch("Trendlar", true);
 
     /* =========================================================
        2. 120HZ VISUALIZER MODULI (BURCHAKDAGI DOIRA TUGMA)
