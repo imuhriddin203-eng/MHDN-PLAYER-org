@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>MHDN player — Cheksiz YouTube + 120Hz Visualizer</title>
+  <script src="config.js"></script>
   <style>
     :root {
       --primary: #00ff66;
@@ -30,7 +31,6 @@
       overflow-x: hidden;
     }
 
-    /* Yuqori qidiruv paneli */
     header {
       position: sticky;
       top: 0;
@@ -107,11 +107,6 @@
       white-space: nowrap;
     }
 
-    .api-key-btn.connected {
-      background: rgba(var(--rgb), 0.28);
-      border-color: var(--primary);
-    }
-
     .chips {
       display: flex;
       gap: 7px;
@@ -140,7 +135,6 @@
       font-weight: 700;
     }
 
-    /* Asosiy kontent va YouTube pleyer */
     main {
       max-width: 980px;
       margin: 0 auto;
@@ -229,7 +223,6 @@
       transform: scale(0.95);
     }
 
-    /* Qidiruv natijalari */
     .section-label {
       font-size: 0.84rem;
       color: var(--primary);
@@ -334,7 +327,6 @@
       line-height: 1.5;
     }
 
-    /* Pastga tushganda cheksiz yuklash indikatori */
     #scrollSentinel {
       margin-top: 18px;
       padding: 14px;
@@ -369,7 +361,6 @@
       display: inline-flex;
     }
 
-    /* API Kalit oynasi (Modal) */
     #apiModal {
       position: fixed;
       inset: 0;
@@ -425,7 +416,6 @@
       justify-content: flex-end;
     }
 
-    /* O'ng pastki burchakdagi DOIRA visualizer tugmasi */
     #fabVisualizer {
       position: fixed;
       bottom: 22px;
@@ -485,7 +475,6 @@
       letter-spacing: 0.4px;
     }
 
-    /* To'liq ekranli 120Hz Visualizer qatlami */
     #visualizerOverlay {
       position: fixed;
       inset: 0;
@@ -736,7 +725,6 @@
 </head>
 <body>
 
-  <!-- Qidiruv va Pleyer qismi -->
   <header>
     <div class="top-row">
       <div class="logo">MHDN player</div>
@@ -781,18 +769,16 @@
     </div>
     <div id="resultsContainer" class="results-list"></div>
 
-    <!-- Pastga tushganda avtomatik yangi videolar yuklash qismi -->
     <div id="scrollSentinel">
       <div class="spinner-dots" id="bottomLoader">⏳ Yana videolar yuklanmoqda...</div>
       <button class="load-more-btn" id="manualLoadMoreBtn" style="display:none;">Yana yuklash</button>
     </div>
   </main>
 
-  <!-- API Kalit kiritish oynasi -->
   <div id="apiModal">
     <div class="modal-box">
       <h3>YouTube Data API v3 Kaliti</h3>
-      <p>Kalit kod ichiga yozilgan bo‘lsa doimiy ishlaydi. Shu yerdan ham vaqtinchalik almashtirishingiz mumkin.</p>
+      <p>Kalit <b>config.js</b> faylida saqlangan bo‘lsa doimiy ishlaydi.</p>
       <input type="text" id="apiKeyInput" placeholder="AIzaSy..." autocomplete="off" />
       <div class="modal-actions">
         <button class="btn-secondary" id="closeApiModalBtn">Yopish</button>
@@ -801,7 +787,6 @@
     </div>
   </div>
 
-  <!-- O'ng pastki burchakdagi DOIRA visualizer tugmasi -->
   <button id="fabVisualizer" title="Visualizerni ochish">
     <div class="fab-bars">
       <span></span><span></span><span></span><span></span>
@@ -809,7 +794,6 @@
     <span class="fab-label">PULSE</span>
   </button>
 
-  <!-- To'liq ekranli 120Hz Visualizer oynasi -->
   <div id="visualizerOverlay">
     <canvas id="canvas"></canvas>
 
@@ -847,24 +831,15 @@
     <button id="showHudBtn" title="Sozlamalar">⚙</button>
   </div>
 
-  <!-- YouTube IFrame API -->
   <script src="https://www.youtube.com/iframe_api"></script>
 
   <script>
-    /* =========================================================
-       0. DOIMIY YOUTUBE DATA API V3 KALITI (SHU YERGA YOZING)
-       ========================================================= */
-    const BUILTIN_YT_API_KEY = ""; // Masalan: "AIzaSyD-xxxxxxxxxxxxxxxxxxxxxxxx"
-
     function getActiveApiKey() {
-      const saved = (localStorage.getItem("yt_data_api_key") || "").trim();
-      if (saved) return saved;
-      return (BUILTIN_YT_API_KEY || "").trim();
+      const fromConfigFile = (window.MHDN_API_KEY || "").trim();
+      if (fromConfigFile && fromConfigFile !== "AIzaSy...") return fromConfigFile;
+      return (localStorage.getItem("yt_data_api_key") || "").trim();
     }
 
-    /* =========================================================
-       1. CHEKSIZ YOUTUBE QIDIRUV + AVTO-KEYINGI NAVBAT MODULI
-       ========================================================= */
     let ytPlayer = null;
     let ytReady = false;
     let currentQueue = [];
@@ -872,7 +847,6 @@
     let currentIndex = -1;
     let autoNextEnabled = true;
 
-    // Cheksiz yuklash (Pagination) holati
     let activeQuery = "Trendlar";
     let activeIsTrending = true;
     let nextPageToken = null;
@@ -898,23 +872,20 @@
     const manualLoadMoreBtn = document.getElementById("manualLoadMoreBtn");
     const scrollSentinel = document.getElementById("scrollSentinel");
 
-    // API Modal boshqaruvi
     const apiModal = document.getElementById("apiModal");
     const openApiModalBtn = document.getElementById("openApiModalBtn");
     const closeApiModalBtn = document.getElementById("closeApiModalBtn");
     const saveApiKeyBtn = document.getElementById("saveApiKeyBtn");
     const apiKeyInput = document.getElementById("apiKeyInput");
 
-    function updateApiBadge() {
+    function syncApiUi() {
       if (getActiveApiKey()) {
-        openApiModalBtn.classList.add("connected");
-        openApiModalBtn.textContent = "🔑 API ✓";
+        openApiModalBtn.style.display = "none";
       } else {
-        openApiModalBtn.classList.remove("connected");
-        openApiModalBtn.textContent = "🔑 API";
+        openApiModalBtn.style.display = "inline-block";
       }
     }
-    updateApiBadge();
+    syncApiUi();
 
     openApiModalBtn.addEventListener("click", () => {
       apiKeyInput.value = getActiveApiKey();
@@ -932,7 +903,7 @@
       } else {
         localStorage.removeItem("yt_data_api_key");
       }
-      updateApiBadge();
+      syncApiUi();
       apiModal.classList.remove("open");
       startNewSearch(activeQuery, activeIsTrending);
     });
@@ -1009,7 +980,6 @@
         card.classList.toggle("playing", idx === index);
       });
 
-      // Agar oxirgi 3 ta videoga yetib kelsa, keyingilarini oldindan yuklab oladi
       if (index >= currentQueue.length - 3 && hasMoreResults && !isLoadingMore) {
         loadNextPage();
       }
@@ -1071,7 +1041,7 @@
       return formatDuration(sec);
     }
 
-    async function fetchWithTimeout(url, ms = 5500) {
+    async function fetchWithTimeout(url, ms = 6000) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), ms);
       try {
@@ -1085,7 +1055,6 @@
       }
     }
 
-    // Rasmiy YouTube Data API v3 orqali sahifalab (nextPageToken bilan) olish
     async function fetchOfficialApiPage(query, isTrending, pageToken) {
       const key = getActiveApiKey();
       const tokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "";
@@ -1117,7 +1086,6 @@
       }
     }
 
-    // Zaxira ochiq serverlar orqali sahifalab olish
     async function fetchFallbackPage(query, isTrending, pageNum) {
       const effectiveQuery = isTrending ? "Top Music Videos & Popular Clips 2026" : query;
       const endpoints = [
@@ -1164,7 +1132,6 @@
     }
 
     function appendNewCards(newItems) {
-      const startIndex = currentQueue.length;
       const fragment = document.createDocumentFragment();
       let addedCount = 0;
 
@@ -1272,16 +1239,17 @@
 
       if (isInitial) {
         resultsHeading.textContent = activeIsTrending
-          ? (usedOfficial ? "🔥 Trenddagi videolar (Rasmiy API)" : "🔥 Mashhur videolar va musiqalar")
+          ? "🔥 Trenddagi videolar"
           : `Natijalar: ${activeQuery}`;
       }
 
-      const added = appendNewCards(fetchedItems);
+      appendNewCards(fetchedItems);
 
       if (isInitial && currentQueue.length === 0) {
         resultsContainer.innerHTML = `
           <div class="status-msg">
-            Video topilmadi yoki serverga ulanib bo‘lmadi. Tepadan <b>🔑 API</b> tugmasi orqali YouTube Data API kalitingizni ulashingiz mumkin.
+            Internet aloqasini tekshiring yoki qayta urinib ko‘ring.<br/><br/>
+            <button class="load-more-btn" onclick="startNewSearch(activeQuery, activeIsTrending)">Qayta urinish</button>
           </div>`;
       } else if (isInitial && currentIndex === -1 && currentQueue.length > 0) {
         playAtIndex(0);
@@ -1292,7 +1260,6 @@
       manualLoadMoreBtn.style.display = hasMoreResults ? "inline-block" : "none";
     }
 
-    // Pastga tushganda avtomatik yuklash (IntersectionObserver + Scroll)
     const scrollObserver = new IntersectionObserver((entries) => {
       if (entries[0].isIntersecting && hasMoreResults && !isLoadingMore) {
         loadNextPage(false);
@@ -1336,11 +1303,10 @@
       }
     });
 
-    // Dastlabki kontentlarni yuklash
     startNewSearch("Trendlar", true);
 
     /* =========================================================
-       2. 120HZ VISUALIZER MODULI (BURCHAKDAGI DOIRA TUGMA)
+       120HZ VISUALIZER MODULI
        ========================================================= */
     const fabVisualizer = document.getElementById("fabVisualizer");
     const visualizerOverlay = document.getElementById("visualizerOverlay");
@@ -1511,7 +1477,7 @@
         lastTime = performance.now();
         requestAnimationFrame(animate);
       } catch (err) {
-        errorMsg.textContent = "Ovoz manbaiga ruxsat berilmadi. Brauzer sozlamalaridan ruxsat bering.";
+        errorMsg.textContent = "Ovoz manbaiga ruxsat berilmadi. Sozlamalardan ruxsat bering.";
         errorMsg.style.display = "block";
       }
     }
