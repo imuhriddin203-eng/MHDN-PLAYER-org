@@ -5,6 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>MHDN player — Cheksiz YouTube + 120Hz Visualizer</title>
   <script src="config.js"></script>
+  <script>
+    /* YouTube pleyeri fonga o'tganda avtomatik pauza bo'lmasligi uchun himoya */
+    window.__mhdnBgEnabled = true;
+    try {
+      Object.defineProperty(document, "hidden", {
+        get: function () { return false; },
+        configurable: true
+      });
+      Object.defineProperty(document, "visibilityState", {
+        get: function () { return "visible"; },
+        configurable: true
+      });
+    } catch (e) {}
+
+    ["visibilitychange", "webkitvisibilitychange", "pagehide", "freeze"].forEach(function (evtName) {
+      window.addEventListener(evtName, function (e) {
+        if (window.__mhdnBgEnabled) e.stopImmediatePropagation();
+      }, true);
+      document.addEventListener(evtName, function (e) {
+        if (window.__mhdnBgEnabled) e.stopImmediatePropagation();
+      }, true);
+    });
+  </script>
   <style>
     :root {
       --primary: #00ff66;
@@ -199,16 +222,17 @@
     .player-controls {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .ctrl-btn {
       background: rgba(var(--rgb), 0.14);
       color: var(--primary);
       border: 1px solid rgba(var(--rgb), 0.38);
-      padding: 6px 11px;
+      padding: 6px 10px;
       border-radius: 20px;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
@@ -753,11 +777,12 @@
       <div class="now-playing-bar">
         <div class="track-meta">
           <div class="track-title" id="currentTrackTitle">Video tanlang yoki qidiring</div>
-          <div class="track-sub" id="currentTrackChannel">Bittasi tugasa, avtomatik keyingisiga o‘tadi</div>
+          <div class="track-sub" id="currentTrackChannel">Ilovadan chiqqanda ham fonda ijro davom etadi</div>
         </div>
         <div class="player-controls">
           <button class="ctrl-btn" id="prevBtn" title="Oldingi video">⏮</button>
           <button class="ctrl-btn" id="nextBtn" title="Keyingi video">⏭</button>
+          <button class="ctrl-btn active" id="bgPlayToggle" title="Ilovadan chiqqanda ham ijroni davom ettirish">Fon: Yoniq</button>
           <button class="ctrl-btn active" id="autoNextToggle" title="Tugaganda keyingisiga o‘tish">Avto: Yoniq</button>
         </div>
       </div>
@@ -864,6 +889,7 @@
     const miniTrackTitle = document.getElementById("miniTrackTitle");
     const prevBtn = document.getElementById("prevBtn");
     const nextBtn = document.getElementById("nextBtn");
+    const bgPlayToggle = document.getElementById("bgPlayToggle");
     const autoNextToggle = document.getElementById("autoNextToggle");
     const miniPrevBtn = document.getElementById("miniPrevBtn");
     const miniPlayPauseBtn = document.getElementById("miniPlayPauseBtn");
@@ -879,11 +905,7 @@
     const apiKeyInput = document.getElementById("apiKeyInput");
 
     function syncApiUi() {
-      if (getActiveApiKey()) {
-        openApiModalBtn.style.display = "none";
-      } else {
-        openApiModalBtn.style.display = "inline-block";
-      }
+      openApiModalBtn.style.display = getActiveApiKey() ? "none" : "inline-block";
     }
     syncApiUi();
 
@@ -906,6 +928,16 @@
       syncApiUi();
       apiModal.classList.remove("open");
       startNewSearch(activeQuery, activeIsTrending);
+    });
+
+    /* Fonda ijro tugmasi va Android Bridge ulanishi */
+    bgPlayToggle.addEventListener("click", () => {
+      window.__mhdnBgEnabled = !window.__mhdnBgEnabled;
+      bgPlayToggle.classList.toggle("active", window.__mhdnBgEnabled);
+      bgPlayToggle.textContent = window.__mhdnBgEnabled ? "Fon: Yoniq" : "Fon: O‘chiq";
+      if (window.AndroidBridge && typeof window.AndroidBridge.setBackgroundEnabled === "function") {
+        window.AndroidBridge.setBackgroundEnabled(window.__mhdnBgEnabled);
+      }
     });
 
     function createYouTubePlayer(initialVideoId) {
@@ -970,6 +1002,10 @@
       currentTrackTitle.textContent = item.title;
       updateQueueStatusText();
 
+      if (window.AndroidBridge && typeof window.AndroidBridge.updateTrackTitle === "function") {
+        window.AndroidBridge.updateTrackTitle(item.title);
+      }
+
       if (ytReady && ytPlayer && typeof ytPlayer.loadVideoById === "function") {
         ytPlayer.loadVideoById(item.id);
       } else {
@@ -997,18 +1033,7 @@
       playAtIndex(prevIdx);
     }
 
-    nextBtn.addEventListener("click", playNextInQueue);
-    prevBtn.addEventListener("click", playPrevInQueue);
-    miniNextBtn.addEventListener("click", playNextInQueue);
-    miniPrevBtn.addEventListener("click", playPrevInQueue);
-
-    autoNextToggle.addEventListener("click", () => {
-      autoNextEnabled = !autoNextEnabled;
-      autoNextToggle.classList.toggle("active", autoNextEnabled);
-      autoNextToggle.textContent = autoNextEnabled ? "Avto: Yoniq" : "Avto: O‘chiq";
-    });
-
-    miniPlayPauseBtn.addEventListener("click", () => {
+    function togglePlayPauseFromNative() {
       if (!ytReady || !ytPlayer) return;
       const state = ytPlayer.getPlayerState();
       if (state === YT.PlayerState.PLAYING) {
@@ -1016,6 +1041,22 @@
       } else {
         ytPlayer.playVideo();
       }
+    }
+
+    window.playNextInQueue = playNextInQueue;
+    window.playPrevInQueue = playPrevInQueue;
+    window.togglePlayPauseFromNative = togglePlayPauseFromNative;
+
+    nextBtn.addEventListener("click", playNextInQueue);
+    prevBtn.addEventListener("click", playPrevInQueue);
+    miniNextBtn.addEventListener("click", playNextInQueue);
+    miniPrevBtn.addEventListener("click", playPrevInQueue);
+    miniPlayPauseBtn.addEventListener("click", togglePlayPauseFromNative);
+
+    autoNextToggle.addEventListener("click", () => {
+      autoNextEnabled = !autoNextEnabled;
+      autoNextToggle.classList.toggle("active", autoNextEnabled);
+      autoNextToggle.textContent = autoNextEnabled ? "Avto: Yoniq" : "Avto: O‘chiq";
     });
 
     function extractYouTubeId(text) {
