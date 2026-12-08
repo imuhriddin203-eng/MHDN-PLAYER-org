@@ -81,8 +81,8 @@ jobs:
                   applicationId "com.mhdn.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 2
+                  versionName "1.1"
               }
               buildTypes {
                   release {
@@ -102,6 +102,10 @@ jobs:
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
               <application
                   android:label="MHDN player"
@@ -111,14 +115,168 @@ jobs:
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
+                      android:launchMode="singleTask"
                       android:configChanges="orientation|screenSize|keyboardHidden">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+
+                  <service
+                      android:name=".BackgroundPlayService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="mediaPlayback" />
               </application>
           </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/mhdn/player/BackgroundPlayService.java
+          package com.mhdn.player;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.os.PowerManager;
+
+          public class BackgroundPlayService extends Service {
+              public static final String CHANNEL_ID = "mhdn_bg_playback";
+              public static final String ACTION_START = "com.mhdn.player.ACTION_START";
+              public static final String ACTION_STOP = "com.mhdn.player.ACTION_STOP";
+              public static final String ACTION_UPDATE_TITLE = "com.mhdn.player.ACTION_UPDATE_TITLE";
+              public static final String CMD_PREV = "com.mhdn.player.CMD_PREV";
+              public static final String CMD_PLAY_PAUSE = "com.mhdn.player.CMD_PLAY_PAUSE";
+              public static final String CMD_NEXT = "com.mhdn.player.CMD_NEXT";
+
+              private PowerManager.WakeLock wakeLock;
+              private String currentTitle = "Fonda musiqa ijro etilmoqda";
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  createNotificationChannel();
+                  PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                  if (pm != null) {
+                      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MHDNPlayer::BgAudioWakeLock");
+                      wakeLock.setReferenceCounted(false);
+                  }
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  String action = intent != null ? intent.getAction() : ACTION_START;
+
+                  if (ACTION_STOP.equals(action)) {
+                      releaseWakeLock();
+                      stopForeground(true);
+                      stopSelf();
+                      return START_NOT_STICKY;
+                  }
+
+                  if (ACTION_UPDATE_TITLE.equals(action) && intent != null) {
+                      String title = intent.getStringExtra("title");
+                      if (title != null && !title.trim().isEmpty()) {
+                          currentTitle = title.trim();
+                      }
+                  }
+
+                  acquireWakeLock();
+                  Notification notification = buildNotification(currentTitle);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      startForeground(1001, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                  } else {
+                      startForeground(1001, notification);
+                  }
+
+                  return START_STICKY;
+              }
+
+              private void acquireWakeLock() {
+                  if (wakeLock != null && !wakeLock.isHeld()) {
+                      wakeLock.acquire(8 * 60 * 60 * 1000L);
+                  }
+              }
+
+              private void releaseWakeLock() {
+                  if (wakeLock != null && wakeLock.isHeld()) {
+                      wakeLock.release();
+                  }
+              }
+
+              private void createNotificationChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel channel = new NotificationChannel(
+                          CHANNEL_ID,
+                          "Fonda musiqa ijrosi",
+                          NotificationManager.IMPORTANCE_LOW
+                      );
+                      channel.setDescription("Ilovadan chiqqanda yoki ekran o'chganda musiqani davom ettiradi");
+                      channel.setShowBadge(false);
+                      NotificationManager manager = getSystemService(NotificationManager.class);
+                      if (manager != null) {
+                          manager.createNotificationChannel(channel);
+                      }
+                  }
+              }
+
+              private Notification buildNotification(String title) {
+                  int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      piFlags |= PendingIntent.FLAG_IMMUTABLE;
+                  }
+
+                  Intent openIntent = new Intent(this, MainActivity.class);
+                  openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  PendingIntent openPending = PendingIntent.getActivity(this, 0, openIntent, piFlags);
+
+                  PendingIntent prevPending = PendingIntent.getBroadcast(
+                      this, 1, new Intent(CMD_PREV).setPackage(getPackageName()), piFlags
+                  );
+                  PendingIntent playPausePending = PendingIntent.getBroadcast(
+                      this, 2, new Intent(CMD_PLAY_PAUSE).setPackage(getPackageName()), piFlags
+                  );
+                  PendingIntent nextPending = PendingIntent.getBroadcast(
+                      this, 3, new Intent(CMD_NEXT).setPackage(getPackageName()), piFlags
+                  );
+
+                  Notification.Builder builder;
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      builder = new Notification.Builder(this, CHANNEL_ID);
+                  } else {
+                      builder = new Notification.Builder(this);
+                  }
+
+                  builder.setContentTitle("MHDN player")
+                      .setContentText(title)
+                      .setSmallIcon(R.drawable.ic_launcher)
+                      .setContentIntent(openPending)
+                      .setOngoing(true)
+                      .addAction(new Notification.Action.Builder(0, "Oldingi", prevPending).build())
+                      .addAction(new Notification.Action.Builder(0, "Pauza/Ijro", playPausePending).build())
+                      .addAction(new Notification.Action.Builder(0, "Keyingi", nextPending).build());
+
+                  return builder.build();
+              }
+
+              @Override
+              public void onDestroy() {
+                  releaseWakeLock();
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+          }
           EOF
 
           cat << 'EOF' > app/src/main/java/com/mhdn/player/MainActivity.java
@@ -126,10 +284,17 @@ jobs:
 
           import android.Manifest;
           import android.app.Activity;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
           import android.content.pm.PackageManager;
+          import android.os.Build;
           import android.os.Bundle;
+          import android.view.View;
           import android.view.Window;
           import android.view.WindowManager;
+          import android.webkit.JavascriptInterface;
           import android.webkit.PermissionRequest;
           import android.webkit.WebChromeClient;
           import android.webkit.WebSettings;
@@ -141,9 +306,77 @@ jobs:
           import java.nio.charset.StandardCharsets;
 
           public class MainActivity extends Activity {
-              private WebView webView;
+              private BackgroundWebView webView;
               private PermissionRequest pendingWebRequest;
-              private static final int REQ_AUDIO = 101;
+              private static final int REQ_PERMISSIONS = 101;
+              private boolean bgPlayEnabled = true;
+
+              private class BackgroundWebView extends WebView {
+                  public BackgroundWebView(Context context) {
+                      super(context);
+                  }
+
+                  @Override
+                  protected void onWindowVisibilityChanged(int visibility) {
+                      if (bgPlayEnabled) {
+                          super.onWindowVisibilityChanged(View.VISIBLE);
+                      } else {
+                          super.onWindowVisibilityChanged(visibility);
+                      }
+                  }
+              }
+
+              private final BroadcastReceiver mediaCmdReceiver = new BroadcastReceiver() {
+                  @Override
+                  public void onReceive(Context context, Intent intent) {
+                      if (intent == null || webView == null) return;
+                      String action = intent.getAction();
+                      if (BackgroundPlayService.CMD_PREV.equals(action)) {
+                          webView.evaluateJavascript("if(window.playPrevInQueue) window.playPrevInQueue();", null);
+                      } else if (BackgroundPlayService.CMD_NEXT.equals(action)) {
+                          webView.evaluateJavascript("if(window.playNextInQueue) window.playNextInQueue();", null);
+                      } else if (BackgroundPlayService.CMD_PLAY_PAUSE.equals(action)) {
+                          webView.evaluateJavascript("if(window.togglePlayPauseFromNative) window.togglePlayPauseFromNative();", null);
+                      }
+                  }
+              };
+
+              public class AndroidBridge {
+                  @JavascriptInterface
+                  public void setBackgroundEnabled(boolean enabled) {
+                      bgPlayEnabled = enabled;
+                      runOnUiThread(() -> {
+                          if (enabled) {
+                              startBgService(BackgroundPlayService.ACTION_START, null);
+                          } else {
+                              startBgService(BackgroundPlayService.ACTION_STOP, null);
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void updateTrackTitle(String title) {
+                      if (!bgPlayEnabled) return;
+                      runOnUiThread(() -> startBgService(BackgroundPlayService.ACTION_UPDATE_TITLE, title));
+                  }
+              }
+
+              private void startBgService(String action, String title) {
+                  try {
+                      Intent serviceIntent = new Intent(this, BackgroundPlayService.class);
+                      serviceIntent.setAction(action);
+                      if (title != null) {
+                          serviceIntent.putExtra("title", title);
+                      }
+                      if (BackgroundPlayService.ACTION_STOP.equals(action)) {
+                          startService(serviceIntent);
+                      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          startForegroundService(serviceIntent);
+                      } else {
+                          startService(serviceIntent);
+                      }
+                  } catch (Exception ignored) {}
+              }
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -153,7 +386,23 @@ jobs:
                   getWindow().setNavigationBarColor(0xFF030906);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-                  webView = new WebView(this);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 102);
+                      }
+                  }
+
+                  IntentFilter filter = new IntentFilter();
+                  filter.addAction(BackgroundPlayService.CMD_PREV);
+                  filter.addAction(BackgroundPlayService.CMD_PLAY_PAUSE);
+                  filter.addAction(BackgroundPlayService.CMD_NEXT);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      registerReceiver(mediaCmdReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                  } else {
+                      registerReceiver(mediaCmdReceiver, filter);
+                  }
+
+                  webView = new BackgroundWebView(this);
                   webView.setBackgroundColor(0xFF030906);
                   setContentView(webView);
 
@@ -168,6 +417,7 @@ jobs:
                       "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
                   );
 
+                  webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
                   webView.setWebViewClient(new WebViewClient());
                   webView.setWebChromeClient(new WebChromeClient() {
                       @Override
@@ -179,7 +429,7 @@ jobs:
                                           request.grant(request.getResources());
                                       } else {
                                           pendingWebRequest = request;
-                                          requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
+                                          requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_PERMISSIONS);
                                       }
                                       return;
                                   }
@@ -203,6 +453,23 @@ jobs:
                   }
 
                   webView.loadDataWithBaseURL("https://mhdn-player.app/", html, "text/html", "UTF-8", null);
+                  startBgService(BackgroundPlayService.ACTION_START, null);
+              }
+
+              @Override
+              protected void onPause() {
+                  super.onPause();
+                  if (!bgPlayEnabled && webView != null) {
+                      webView.onPause();
+                  }
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (webView != null) {
+                      webView.onResume();
+                  }
               }
 
               private String readAssetFile(String fileName) {
@@ -224,7 +491,7 @@ jobs:
               @Override
               public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
                   super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-                  if (requestCode == REQ_AUDIO && pendingWebRequest != null) {
+                  if (requestCode == REQ_PERMISSIONS && pendingWebRequest != null) {
                       if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                           pendingWebRequest.grant(pendingWebRequest.getResources());
                       } else {
@@ -235,11 +502,23 @@ jobs:
               }
 
               @Override
+              public void onDestroy() {
+                  try {
+                      unregisterReceiver(mediaCmdReceiver);
+                  } catch (Exception ignored) {}
+                  stopService(new Intent(this, BackgroundPlayService.class));
+                  if (webView != null) {
+                      webView.destroy();
+                  }
+                  super.onDestroy();
+              }
+
+              @Override
               public void onBackPressed() {
                   if (webView != null && webView.canGoBack()) {
                       webView.goBack();
                   } else {
-                      super.onBackPressed();
+                      moveTaskToBack(true);
                   }
               }
           }
