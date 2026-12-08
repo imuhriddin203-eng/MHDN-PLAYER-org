@@ -1,0 +1,1 @@
+window.MHDN_API_KEY = "AIzaSyDDwFNG9Ky9C7Hckuu5MVIf_R5CqGFNF5Y";
