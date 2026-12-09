@@ -81,8 +81,8 @@ jobs:
                   applicationId "com.mhdn.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 2
-                  versionName "1.1"
+                  versionCode 3
+                  versionName "1.2"
               }
               buildTypes {
                   release {
@@ -100,8 +100,6 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.RECORD_AUDIO" />
-              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
               <uses-permission android:name="android.permission.WAKE_LOCK" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -289,13 +287,14 @@ jobs:
           import android.content.Intent;
           import android.content.IntentFilter;
           import android.content.pm.PackageManager;
+          import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
           import android.view.View;
           import android.view.Window;
           import android.view.WindowManager;
           import android.webkit.JavascriptInterface;
-          import android.webkit.PermissionRequest;
+          import android.webkit.ValueCallback;
           import android.webkit.WebChromeClient;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
@@ -307,9 +306,9 @@ jobs:
 
           public class MainActivity extends Activity {
               private BackgroundWebView webView;
-              private PermissionRequest pendingWebRequest;
-              private static final int REQ_PERMISSIONS = 101;
               private boolean bgPlayEnabled = true;
+              private ValueCallback<Uri[]> filePathCallback;
+              private static final int REQ_FILE_PICKER = 205;
 
               private class BackgroundWebView extends WebView {
                   public BackgroundWebView(Context context) {
@@ -421,21 +420,16 @@ jobs:
                   webView.setWebViewClient(new WebViewClient());
                   webView.setWebChromeClient(new WebChromeClient() {
                       @Override
-                      public void onPermissionRequest(final PermissionRequest request) {
-                          runOnUiThread(() -> {
-                              for (String res : request.getResources()) {
-                                  if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
-                                      if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                          request.grant(request.getResources());
-                                      } else {
-                                          pendingWebRequest = request;
-                                          requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_PERMISSIONS);
-                                      }
-                                      return;
-                                  }
-                              }
-                              request.grant(request.getResources());
-                          });
+                      public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                          if (filePathCallback != null) {
+                              filePathCallback.onReceiveValue(null);
+                          }
+                          filePathCallback = callback;
+                          Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                          intent.addCategory(Intent.CATEGORY_OPENABLE);
+                          intent.setType("audio/*");
+                          startActivityForResult(Intent.createChooser(intent, "Audio fayl tanlang"), REQ_FILE_PICKER);
+                          return true;
                       }
                   });
 
@@ -454,6 +448,19 @@ jobs:
 
                   webView.loadDataWithBaseURL("https://mhdn-player.app/", html, "text/html", "UTF-8", null);
                   startBgService(BackgroundPlayService.ACTION_START, null);
+              }
+
+              @Override
+              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+                  super.onActivityResult(requestCode, resultCode, data);
+                  if (requestCode == REQ_FILE_PICKER && filePathCallback != null) {
+                      Uri[] results = null;
+                      if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+                          results = new Uri[]{data.getData()};
+                      }
+                      filePathCallback.onReceiveValue(results);
+                      filePathCallback = null;
+                  }
               }
 
               @Override
@@ -485,19 +492,6 @@ jobs:
                       return sb.toString();
                   } catch (Exception e) {
                       return "";
-                  }
-              }
-
-              @Override
-              public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-                  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-                  if (requestCode == REQ_PERMISSIONS && pendingWebRequest != null) {
-                      if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                          pendingWebRequest.grant(pendingWebRequest.getResources());
-                      } else {
-                          pendingWebRequest.deny();
-                      }
-                      pendingWebRequest = null;
                   }
               }
 
