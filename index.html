@@ -189,6 +189,41 @@
       border: 0;
     }
 
+    /* Lokal MP3 rejimi ekrani */
+    #localAudioStage {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: radial-gradient(circle at center, #082415 0%, #030906 100%);
+      padding: 16px;
+      text-align: center;
+    }
+
+    #localAudioStage.active {
+      display: flex;
+    }
+
+    #localAudioStage .badge-hi {
+      background: rgba(var(--rgb), 0.16);
+      color: var(--primary);
+      border: 1px solid rgba(var(--rgb), 0.45);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    #localAudioEl {
+      width: 92%;
+      max-width: 420px;
+      height: 38px;
+      accent-color: var(--primary);
+    }
+
     .now-playing-bar {
       padding: 11px 14px;
       display: flex;
@@ -440,6 +475,28 @@
       justify-content: flex-end;
     }
 
+    .btn-primary {
+      background: var(--primary);
+      color: #021208;
+      border: none;
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      border-radius: 50px;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: rgba(var(--rgb), 0.14);
+      color: var(--primary);
+      border: 1px solid rgba(var(--rgb), 0.4);
+      padding: 10px 15px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 50px;
+      cursor: pointer;
+    }
+
     #fabVisualizer {
       position: fixed;
       bottom: 22px;
@@ -499,6 +556,7 @@
       letter-spacing: 0.4px;
     }
 
+    /* To'liq ekranli 120Hz Visualizer (Mikrofonsiz) */
     #visualizerOverlay {
       position: fixed;
       inset: 0;
@@ -582,78 +640,13 @@
       font-size: 0.72rem;
     }
 
-    #micPromptCard {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 115;
-      background: rgba(4, 14, 10, 0.96);
-      border: 1px solid rgba(var(--rgb), 0.45);
-      border-radius: 20px;
-      padding: 24px 20px;
-      text-align: center;
-      max-width: 340px;
-      width: 88%;
-      box-shadow: 0 0 35px rgba(var(--rgb), 0.22);
-    }
-
-    #micPromptCard h2 {
-      font-size: 1.15rem;
-      color: var(--primary);
-      margin-bottom: 8px;
-    }
-
-    #micPromptCard p {
-      font-size: 0.84rem;
-      color: var(--tip);
-      margin-bottom: 18px;
-      line-height: 1.45;
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 8px;
-      justify-content: center;
-      flex-wrap: wrap;
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      color: #021208;
-      border: none;
-      padding: 10px 18px;
-      font-size: 0.88rem;
-      font-weight: 700;
-      border-radius: 50px;
-      cursor: pointer;
-    }
-
-    .btn-secondary {
-      background: rgba(var(--rgb), 0.14);
-      color: var(--primary);
-      border: 1px solid rgba(var(--rgb), 0.4);
-      padding: 10px 15px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      border-radius: 50px;
-      cursor: pointer;
-    }
-
-    #errorMsg {
-      margin-top: 12px;
-      font-size: 0.78rem;
-      color: #ff6b6b;
-      display: none;
-    }
-
     #hud {
       position: fixed;
       bottom: 16px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 110;
-      display: none;
+      display: flex;
       align-items: center;
       gap: 9px 11px;
       background: rgba(5, 12, 10, 0.9);
@@ -773,20 +766,28 @@
     <div class="player-wrapper">
       <div class="video-aspect">
         <div id="ytPlayer"></div>
+        <div id="localAudioStage">
+          <span class="badge-hi">HD STEREO • LOKAL AUDIO</span>
+          <div id="localFileTitle" style="font-weight:700;font-size:0.95rem;color:#fff;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Musiqa tanlandi</div>
+          <audio id="localAudioEl" controls></audio>
+        </div>
       </div>
       <div class="now-playing-bar">
         <div class="track-meta">
           <div class="track-title" id="currentTrackTitle">Video tanlang yoki qidiring</div>
-          <div class="track-sub" id="currentTrackChannel">Ilovadan chiqqanda ham fonda ijro davom etadi</div>
+          <div class="track-sub" id="currentTrackChannel">Mikrofonsiz toza stereo ovoz • Fonda ishlaydi</div>
         </div>
         <div class="player-controls">
           <button class="ctrl-btn" id="prevBtn" title="Oldingi video">⏮</button>
           <button class="ctrl-btn" id="nextBtn" title="Keyingi video">⏭</button>
+          <button class="ctrl-btn" id="pickLocalBtn" title="Telefondagi MP3 musiqani qo‘yish">📁 MP3</button>
           <button class="ctrl-btn active" id="bgPlayToggle" title="Ilovadan chiqqanda ham ijroni davom ettirish">Fon: Yoniq</button>
           <button class="ctrl-btn active" id="autoNextToggle" title="Tugaganda keyingisiga o‘tish">Avto: Yoniq</button>
         </div>
       </div>
     </div>
+
+    <input type="file" id="localFileInput" accept="audio/*" style="display:none;" />
 
     <div class="section-label">
       <span id="resultsHeading">Barcha videolar ro‘yxati</span>
@@ -812,7 +813,7 @@
     </div>
   </div>
 
-  <button id="fabVisualizer" title="Visualizerni ochish">
+  <button id="fabVisualizer" title="120Hz Visualizerni ochish">
     <div class="fab-bars">
       <span></span><span></span><span></span><span></span>
     </div>
@@ -827,27 +828,17 @@
         <button class="circle-icon-btn mini-ctrl-sm" id="miniPrevBtn" title="Oldingi">⏮</button>
         <button class="circle-icon-btn mini-ctrl-sm" id="miniPlayPauseBtn" title="To‘xtatish/Davom etish">⏯</button>
         <button class="circle-icon-btn mini-ctrl-sm" id="miniNextBtn" title="Keyingi">⏭</button>
-        <span class="mini-title" id="miniTrackTitle">YouTube ijro etilmoqda...</span>
+        <span class="mini-title" id="miniTrackTitle">MHDN 120Hz Visualizer</span>
       </div>
       <button class="circle-icon-btn" id="closeVisBtn" title="Ro‘yxatga qaytish">✕</button>
-    </div>
-
-    <div id="micPromptCard">
-      <h2>JONLI VISUALIZER</h2>
-      <p>Video va musiqa ohanglariga mos tebranishlarni ko‘rish uchun ovoz manbaini yoqing.</p>
-      <div class="btn-row">
-        <button class="btn-primary" id="startMicBtn">Mikrofonni yoqish</button>
-        <button class="btn-secondary" id="startTabAudioBtn" style="display:none;">Tab ovozi (PC)</button>
-      </div>
-      <div id="errorMsg"></div>
     </div>
 
     <div id="hud">
       <div class="color-picker" id="colorPicker"></div>
       <span id="fpsBadge">120 FPS</span>
       <div class="control-group">
-        <span>Sezgirlik</span>
-        <input type="range" id="sensitivity" min="0.5" max="3.0" step="0.1" value="1.4" />
+        <span>Bass zarb</span>
+        <input type="range" id="sensitivity" min="0.5" max="2.5" step="0.1" value="1.3" />
       </div>
       <button class="hud-btn" id="modeBtn">Doira</button>
       <button class="hud-btn" id="hideHudBtn">Yashirish</button>
@@ -867,6 +858,7 @@
 
     let ytPlayer = null;
     let ytReady = false;
+    let ytIsPlaying = false;
     let currentQueue = [];
     let seenVideoIds = new Set();
     let currentIndex = -1;
@@ -897,6 +889,79 @@
     const bottomLoader = document.getElementById("bottomLoader");
     const manualLoadMoreBtn = document.getElementById("manualLoadMoreBtn");
     const scrollSentinel = document.getElementById("scrollSentinel");
+
+    /* Lokal MP3 + Haqiqiy Web Audio FFT (mikrofonsiz) */
+    const pickLocalBtn = document.getElementById("pickLocalBtn");
+    const localFileInput = document.getElementById("localFileInput");
+    const localAudioStage = document.getElementById("localAudioStage");
+    const localFileTitle = document.getElementById("localFileTitle");
+    const localAudioEl = document.getElementById("localAudioEl");
+    let localAudioActive = false;
+    let localAudioCtx = null;
+    let localAnalyser = null;
+    let localFreqData = null;
+    let localTimeData = null;
+    let localSourceConnected = false;
+
+    function setupLocalAudioAnalyser() {
+      if (localSourceConnected) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        localAudioCtx = new AudioContext();
+        const src = localAudioCtx.createMediaElementSource(localAudioEl);
+        localAnalyser = localAudioCtx.createAnalyser();
+        localAnalyser.fftSize = 512;
+        localAnalyser.smoothingTimeConstant = 0.45;
+        src.connect(localAnalyser);
+        localAnalyser.connect(localAudioCtx.destination);
+        localFreqData = new Uint8Array(localAnalyser.frequencyBinCount);
+        localTimeData = new Uint8Array(localAnalyser.fftSize);
+        localSourceConnected = true;
+      } catch (e) {}
+    }
+
+    pickLocalBtn.addEventListener("click", () => {
+      localFileInput.click();
+    });
+
+    localFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === "function") {
+        ytPlayer.pauseVideo();
+      }
+      ytIsPlaying = false;
+      localAudioActive = true;
+
+      const cleanName = file.name.replace(/\.[^/.]+$/, "");
+      localFileTitle.textContent = cleanName;
+      currentTrackTitle.textContent = cleanName;
+      currentTrackChannel.textContent = "Lokal Audio • HD Stereo (Mikrofonsiz)";
+      miniTrackTitle.textContent = "🎵 " + cleanName;
+
+      localAudioStage.classList.add("active");
+      localAudioEl.src = URL.createObjectURL(file);
+      setupLocalAudioAnalyser();
+      if (localAudioCtx && localAudioCtx.state === "suspended") {
+        localAudioCtx.resume();
+      }
+      localAudioEl.play();
+      miniPlayPauseBtn.textContent = "⏸";
+
+      if (window.AndroidBridge && typeof window.AndroidBridge.updateTrackTitle === "function") {
+        window.AndroidBridge.updateTrackTitle(cleanName);
+      }
+    });
+
+    localAudioEl.addEventListener("play", () => {
+      miniPlayPauseBtn.textContent = "⏸";
+      if (localAudioCtx && localAudioCtx.state === "suspended") localAudioCtx.resume();
+    });
+
+    localAudioEl.addEventListener("pause", () => {
+      miniPlayPauseBtn.textContent = "▶";
+    });
 
     const apiModal = document.getElementById("apiModal");
     const openApiModalBtn = document.getElementById("openApiModalBtn");
@@ -930,7 +995,6 @@
       startNewSearch(activeQuery, activeIsTrending);
     });
 
-    /* Fonda ijro tugmasi va Android Bridge ulanishi */
     bgPlayToggle.addEventListener("click", () => {
       window.__mhdnBgEnabled = !window.__mhdnBgEnabled;
       bgPlayToggle.classList.toggle("active", window.__mhdnBgEnabled);
@@ -956,15 +1020,19 @@
           },
           onStateChange: (event) => {
             if (event.data === YT.PlayerState.ENDED && autoNextEnabled) {
+              ytIsPlaying = false;
               playNextInQueue();
             }
             if (event.data === YT.PlayerState.PLAYING) {
+              ytIsPlaying = true;
               miniPlayPauseBtn.textContent = "⏸";
-            } else if (event.data === YT.PlayerState.PAUSED) {
+            } else if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.BUFFERING) {
+              ytIsPlaying = false;
               miniPlayPauseBtn.textContent = "▶";
             }
           },
           onError: () => {
+            ytIsPlaying = false;
             if (autoNextEnabled && currentQueue.length > 1) {
               currentTrackChannel.textContent = "Video tashqi ijrodan cheklangan — keyingisiga o‘tilmoqda...";
               setTimeout(() => playNextInQueue(), 1200);
@@ -994,10 +1062,27 @@
       }
     }
 
+    function detectGenreBpm(title) {
+      const t = (title || "").toLowerCase();
+      if (t.includes("phonk") || t.includes("drift")) return 134;
+      if (t.includes("deep house") || t.includes("club") || t.includes("remix")) return 124;
+      if (t.includes("bass") || t.includes("car")) return 128;
+      if (t.includes("lofi") || t.includes("chill")) return 86;
+      return 120;
+    }
+
     function playAtIndex(index) {
       if (index < 0 || index >= currentQueue.length) return;
+
+      if (localAudioActive) {
+        localAudioEl.pause();
+        localAudioActive = false;
+        localAudioStage.classList.remove("active");
+      }
+
       currentIndex = index;
       const item = currentQueue[index];
+      targetBpm = detectGenreBpm(item.title);
 
       currentTrackTitle.textContent = item.title;
       updateQueueStatusText();
@@ -1034,6 +1119,11 @@
     }
 
     function togglePlayPauseFromNative() {
+      if (localAudioActive) {
+        if (localAudioEl.paused) localAudioEl.play();
+        else localAudioEl.pause();
+        return;
+      }
       if (!ytReady || !ytPlayer) return;
       const state = ytPlayer.getPlayerState();
       if (state === YT.PlayerState.PLAYING) {
@@ -1214,7 +1304,7 @@
         const customItem = {
           id: directId,
           title: "YouTube Havola Orqali Video",
-          channel: "To‘g‘ridan-to‘g‘ri ijro",
+          channel: "To‘g‘ridan-to‘ri ijro",
           thumb: `https://i.ytimg.com/vi/${directId}/mqdefault.jpg`,
           duration: ""
         };
@@ -1347,15 +1437,11 @@
     startNewSearch("Trendlar", true);
 
     /* =========================================================
-       120HZ VISUALIZER MODULI
+       120HZ VISUALIZER MODULI (MIKROFONSIZ — 100% TOZA OVOZ)
        ========================================================= */
     const fabVisualizer = document.getElementById("fabVisualizer");
     const visualizerOverlay = document.getElementById("visualizerOverlay");
     const closeVisBtn = document.getElementById("closeVisBtn");
-    const micPromptCard = document.getElementById("micPromptCard");
-    const startMicBtn = document.getElementById("startMicBtn");
-    const startTabAudioBtn = document.getElementById("startTabAudioBtn");
-    const errorMsg = document.getElementById("errorMsg");
 
     const canvas = document.getElementById("canvas");
     const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d");
@@ -1366,10 +1452,6 @@
     const hideHudBtn = document.getElementById("hideHudBtn");
     const showHudBtn = document.getElementById("showHudBtn");
     const fpsBadge = document.getElementById("fpsBadge");
-
-    if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === "function" && !/Android|iPhone|iPad/i.test(navigator.userAgent)) {
-      startTabAudioBtn.style.display = "inline-block";
-    }
 
     const THEMES = [
       { name: "Neon Yashil", primary: "#00ff66", bright: "#39ff14", tip: "#b5ffd1", bg: "#020804", rgb: [0, 255, 102] },
@@ -1435,10 +1517,11 @@
       colorPicker.appendChild(btn);
     });
 
-    let audioCtx, analyser, freqData, timeData;
-    let smoothFreq, smoothTime;
+    const smoothFreq = new Float32Array(256);
+    const smoothTime = new Float32Array(512);
+    smoothTime.fill(128);
+
     let width = 0, height = 0, dpr = 1;
-    let audioReady = false;
     let visVisible = false;
     let visualMode = 0;
     let shockwaves = [];
@@ -1446,6 +1529,8 @@
     let smoothBass = 0, smoothHigh = 0;
     let avgBass = 0;
     let beatTimer = 0;
+    let targetBpm = 124;
+    let beatClock = 0;
     let lastTime = performance.now();
     let frameCounter = 0, fpsTimer = 0;
 
@@ -1476,61 +1561,13 @@
     }
     initParticles();
 
-    async function initAudioStream(useTabAudio = false) {
-      errorMsg.style.display = "none";
-      try {
-        let stream;
-        if (useTabAudio) {
-          stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-        } else {
-          try {
-            stream = await navigator.mediaDevices.getUserMedia({
-              audio: {
-                echoCancellation: false,
-                noiseSuppression: false,
-                autoGainControl: false
-              }
-            });
-          } catch {
-            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          }
-        }
-
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioContext();
-        if (audioCtx.state === "suspended") await audioCtx.resume();
-
-        const source = audioCtx.createMediaStreamSource(stream);
-        analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 512;
-        analyser.smoothingTimeConstant = 0.45;
-        source.connect(analyser);
-
-        freqData = new Uint8Array(analyser.frequencyBinCount);
-        timeData = new Uint8Array(analyser.fftSize);
-        smoothFreq = new Float32Array(analyser.frequencyBinCount);
-        smoothTime = new Float32Array(analyser.fftSize);
-        smoothTime.fill(128);
-
-        micPromptCard.style.display = "none";
-        hud.style.display = "flex";
-        audioReady = true;
-        lastTime = performance.now();
-        requestAnimationFrame(animate);
-      } catch (err) {
-        errorMsg.textContent = "Ovoz manbaiga ruxsat berilmadi. Sozlamalardan ruxsat bering.";
-        errorMsg.style.display = "block";
-      }
-    }
-
+    /* Mikrofon ruxsatisiz to'g'ridan-to'g'ri ochiladi */
     fabVisualizer.addEventListener("click", () => {
       visualizerOverlay.classList.add("open");
       visVisible = true;
       resize();
-      if (audioReady) {
-        lastTime = performance.now();
-        requestAnimationFrame(animate);
-      }
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
     });
 
     closeVisBtn.addEventListener("click", () => {
@@ -1538,11 +1575,91 @@
       visVisible = false;
     });
 
-    startMicBtn.addEventListener("click", () => initAudioStream(false));
-    startTabAudioBtn.addEventListener("click", () => initAudioStream(true));
+    function updateSpectrumWithoutMic(dt, sens) {
+      /* 1. Agar lokal MP3 fayl ijro etilayotgan bo'lsa, haqiqiy FFT olinadi */
+      if (localAudioActive && !localAudioEl.paused && localAnalyser) {
+        localAnalyser.getByteFrequencyData(localFreqData);
+        localAnalyser.getByteTimeDomainData(localTimeData);
+
+        const attackLerp = 1 - Math.exp(-42 * dt);
+        const releaseLerp = 1 - Math.exp(-15 * dt);
+        for (let i = 0; i < localFreqData.length; i++) {
+          const target = Math.min(255, localFreqData[i] * sens);
+          const cur = smoothFreq[i];
+          smoothFreq[i] = cur + (target - cur) * (target > cur ? attackLerp : releaseLerp);
+        }
+        const waveLerp = 1 - Math.exp(-36 * dt);
+        for (let i = 0; i < localTimeData.length; i += 2) {
+          smoothTime[i] += (localTimeData[i] - smoothTime[i]) * waveLerp;
+        }
+        return;
+      }
+
+      /* 2. YouTube ijro holatini tekshirish */
+      let playingNow = ytIsPlaying;
+      if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
+        playingNow = ytPlayer.getPlayerState() === 1;
+      }
+
+      const attackLerp = 1 - Math.exp(-38 * dt);
+      const releaseLerp = 1 - Math.exp(-13 * dt);
+
+      if (!playingNow) {
+        /* Video pauzada bo'lsa sokin kutish to'lqini */
+        beatClock += dt * 0.6;
+        for (let i = 0; i < 140; i++) {
+          const idleVal = 8 + Math.sin(beatClock * 2 + i * 0.15) * 6;
+          smoothFreq[i] += (idleVal - smoothFreq[i]) * releaseLerp;
+        }
+        for (let i = 0; i < 512; i += 2) {
+          const idleWave = 128 + Math.sin(beatClock * 3 + i * 0.04) * 3;
+          smoothTime[i] += (idleWave - smoothTime[i]) * releaseLerp;
+        }
+        return;
+      }
+
+      /* 3. YouTube musiqasi ijro etilayotganda dinamik 120Hz ritm va bass zarblari */
+      const bps = targetBpm / 60;
+      beatClock += dt * bps;
+
+      const beatFrac = beatClock % 1;
+      const barIndex = Math.floor(beatClock / 4);
+      const phraseEnergy = 0.78 + 0.22 * Math.sin(barIndex * 0.85);
+      const kickPulse = Math.pow(Math.max(0, 1 - beatFrac * 1.65), 2.2);
+      const subRumble = 0.5 + 0.5 * Math.sin(beatClock * Math.PI);
+      const hiHatTick = Math.pow(Math.max(0, 1 - ((beatClock * 2) % 1) * 2.8), 2);
+
+      for (let i = 1; i < 140; i++) {
+        let rawVal = 0;
+        if (i <= 12) {
+          /* Sub-bass va Kick zarbi */
+          const bandWeight = 1 - (i / 14) * 0.25;
+          rawVal = (165 * kickPulse + 75 * subRumble) * bandWeight * phraseEnergy;
+        } else if (i <= 55) {
+          /* O'rta chastota (melodiya va vokal) */
+          const wave1 = Math.sin(beatClock * 4.2 + i * 0.24);
+          const wave2 = Math.cos(beatClock * 2.7 - i * 0.13);
+          rawVal = (75 + 65 * Math.max(0, wave1 * 0.6 + wave2 * 0.4) + 45 * kickPulse) * phraseEnergy;
+        } else {
+          /* Yuqori chastota (hi-hat va treble) */
+          const shimmer = 0.5 + 0.5 * Math.sin(beatClock * 11 + i * 0.5);
+          rawVal = (35 + 115 * hiHatTick * shimmer) * phraseEnergy;
+        }
+
+        const target = Math.min(255, rawVal * sens);
+        const cur = smoothFreq[i];
+        smoothFreq[i] = cur + (target - cur) * (target > cur ? attackLerp : releaseLerp);
+      }
+
+      const waveAmp = (18 + kickPulse * 52) * Math.min(sens, 1.8);
+      for (let i = 0; i < 512; i += 2) {
+        const w = Math.sin(beatClock * 14 + i * 0.08) * 0.65 + Math.sin(beatClock * 29 + i * 0.19) * 0.35;
+        smoothTime[i] = 128 + w * waveAmp;
+      }
+    }
 
     function animate(now) {
-      if (!audioReady || !visVisible) return;
+      if (!visVisible) return;
       requestAnimationFrame(animate);
 
       const dt = Math.min((now - lastTime) * 0.001, 0.05);
@@ -1556,23 +1673,8 @@
         fpsTimer = 0;
       }
 
-      analyser.getByteFrequencyData(freqData);
-      analyser.getByteTimeDomainData(timeData);
-
       const sens = parseFloat(sensitivitySlider.value);
-      const attackLerp = 1 - Math.exp(-42 * dt);
-      const releaseLerp = 1 - Math.exp(-15 * dt);
-
-      for (let i = 0; i < freqData.length; i++) {
-        const target = Math.min(255, freqData[i] * sens);
-        const cur = smoothFreq[i];
-        smoothFreq[i] = cur + (target - cur) * (target > cur ? attackLerp : releaseLerp);
-      }
-
-      const waveLerp = 1 - Math.exp(-36 * dt);
-      for (let i = 0; i < timeData.length; i += 2) {
-        smoothTime[i] += (timeData[i] - smoothTime[i]) * waveLerp;
-      }
+      updateSpectrumWithoutMic(dt, sens);
 
       let bassSum = 0;
       for (let i = 1; i <= 10; i++) bassSum += smoothFreq[i];
@@ -1614,7 +1716,7 @@
           lineWidth: 2.5 + (smoothBass / 255) * 4,
           hue: Math.floor(rainbowHue)
         });
-        beatTimer = 0.14;
+        beatTimer = 0.18;
       }
 
       const fadeAlpha = 1 - Math.exp(-22 * dt);
@@ -1774,7 +1876,7 @@
         const x = -innerR + p * sliceWidth;
         const v = (smoothTime[idx] - 128) / 128;
         const maxWaveY = Math.sqrt(Math.max(0, innerR * innerR - x * x));
-        const y = Math.max(-maxWaveY, Math.min(maxWaveY, v * innerR * 0.72 * sens));
+        const y = Math.max(-maxWaveY, Math.min(maxWaveY, v * innerR * 0.72));
 
         const midX = (prevX + x) * 0.5;
         const midY = (prevY + y) * 0.5;
